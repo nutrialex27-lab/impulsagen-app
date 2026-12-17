@@ -1,4 +1,4 @@
-import {CHANNELS,exerciseInvolvement} from './metabolic.js';
+import {CHANNELS,exerciseInvolvement} from './metabolic.js?v=ciclos-exactos';
 
 export const HYPERTROPHY_TEMPLATE='hypertrophy';
 export const HYPERTROPHY_ON=[20,30];

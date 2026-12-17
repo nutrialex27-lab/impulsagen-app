@@ -1,11 +1,12 @@
-import {EXTRA_ROWS} from './catalog.js';
-import {STRENGTH_RECORDS,FAMILY_LABELS as STRENGTH_FAMILY_LABELS} from './strength-catalog.js';
-import {METABOLIC_RECORDS,METABOLIC_FAMILY_LABELS,METABOLIC_CATALOG_VERSION} from './metabolic-catalog.js?v=banco-cardio';
-import {GYM_RECORDS} from './gym-catalog.js';
-import {VARIETY_CATALOG_VERSION,VARIETY_FAMILY_LABELS,VARIETY_ROWS} from './variety-catalog.js';
-import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=tiempos-bloques';
-export const CATALOG_VERSION=VARIETY_CATALOG_VERSION;
-export const FAMILY_LABELS={...STRENGTH_FAMILY_LABELS,...METABOLIC_FAMILY_LABELS,...VARIETY_FAMILY_LABELS};
+import {CROSSTRAINING_CATALOG_VERSION,CROSSTRAINING_RECORDS,CROSSTRAINING_FAMILIES} from './crosstraining-catalog.js?v=ciclos-exactos';
+import {EXTRA_ROWS} from './catalog.js?v=ciclos-exactos';
+import {STRENGTH_RECORDS,FAMILY_LABELS as STRENGTH_FAMILY_LABELS} from './strength-catalog.js?v=ciclos-exactos';
+import {METABOLIC_RECORDS,METABOLIC_FAMILY_LABELS,METABOLIC_CATALOG_VERSION} from './metabolic-catalog.js?v=ciclos-exactos';
+import {GYM_RECORDS} from './gym-catalog.js?v=ciclos-exactos';
+import {VARIETY_CATALOG_VERSION,VARIETY_FAMILY_LABELS,VARIETY_ROWS} from './variety-catalog.js?v=ciclos-exactos';
+import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
+export const CATALOG_VERSION=CROSSTRAINING_CATALOG_VERSION;
+export const FAMILY_LABELS={...STRENGTH_FAMILY_LABELS,...METABOLIC_FAMILY_LABELS,...VARIETY_FAMILY_LABELS,...CROSSTRAINING_FAMILIES};
 export const MOVEMENT_LEVELS={1:'Baja',2:'Media',3:'Alta'};
 export const PATTERNS = {
   rodilla: 'Dominante de rodilla', cadera: 'Dominante de cadera', empuje: 'Empuje',
@@ -108,7 +109,7 @@ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase
 const existingNames=new Set(rows.map(r=>normalize(r[0])));
 export const SEED = rows.map((r,i)=>toRecord(r,`base-${i+1}`,1)).concat([
   ...EXTRA_ROWS.map((r,i)=>toRecord(r,`catalog-${String(i+1).padStart(3,'0')}`,2)),
-  ...STRENGTH_RECORDS,...METABOLIC_RECORDS,...GYM_RECORDS,
+  ...STRENGTH_RECORDS,...METABOLIC_RECORDS,...GYM_RECORDS,...CROSSTRAINING_RECORDS,
   ...VARIETY_ROWS.map((row,index)=>toRecord(row,`variety-${index+1}`,VARIETY_CATALOG_VERSION))
 ].filter(e=>{const name=normalize(e.name);if(existingNames.has(name))return false;existingNames.add(name);return true;}));
 const block=(phase,name,patterns,seconds=METABOLIC_TIMINGS[phase].seconds)=>{

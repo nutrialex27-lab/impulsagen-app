@@ -1,4 +1,4 @@
-import {PATTERN_GROUP} from './data.js';
+import {PATTERN_GROUP} from './data.js?v=ciclos-exactos';
 export const PROFILES={'sin-definir':'Sin especificar',hombre:'Hombre',mujer:'Mujer',principiante:'Principiantes'};
 export const EMPHASES={equilibrado:'Full body equilibrado',torso:'Torso',piernas:'Piernas y glúteos'};
 export function defaultEmphasis(profile){return profile==='hombre'?'torso':profile==='mujer'?'piernas':'equilibrado';}

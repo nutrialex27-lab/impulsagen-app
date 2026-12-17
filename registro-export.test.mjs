@@ -13,9 +13,9 @@ test('exports the actual selected exercises and solved turns without changing th
  const input=plan(),before=structuredClone(input),packet=registroRoutine(input,'test-routine');
  assert.deepEqual(input,before);
  assert.equal(packet.format,'registro-ems-routine');
- assert.deepEqual(packet.routine.blocks.filter(block=>['strength','fullBody','core','metabolic'].includes(block.phase)).map(block=>block.rounds),[3,4,4,3]);
+ assert.deepEqual(packet.routine.blocks.filter(block=>['strength','fullBody','core','metabolic'].includes(block.phase)).map(block=>block.rounds),[3,4,3,4]);
  assert.equal(packet.routine.blocks[0].rounds,1);
- assert.equal(packet.routine.blocks[0].plannedRounds,2);
+ assert.equal(packet.routine.blocks[0].plannedRounds,1);
  assert.equal(packet.routine.blocks[2].exercises[0].name,'Full body ejercicio 1');
  input.database[0].name='Otro';
  assert.notEqual(packet.routine.blocks[0].exercises[0].name,'Otro');

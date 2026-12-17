@@ -1,11 +1,11 @@
 // Reference: ImpulsaFit weekly metabolic routines S9-S12. The additional
 // lower-duty variants below are new programming options, not historical claims.
-import {NOVICE_TIMINGS,NOVICE_CHANNELS,NOVICE_LEVELS,noviceTiming} from './novice-presets.js';
-import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=tiempos-bloques';
-import {wiemsproProgram} from './wiemspro.js?v=programas-ems';
-export {METABOLIC_TIMINGS} from './metabolic-presets.js?v=tiempos-bloques';
-export const PHASE_ORDER_VERSION=4;
-export const PROGRAMMING_VERSION=5;
+import {NOVICE_TIMINGS,NOVICE_CHANNELS,NOVICE_LEVELS,noviceTiming} from './novice-presets.js?v=ciclos-exactos';
+import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
+import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
+export {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
+export const PHASE_ORDER_VERSION=6;
+export const PROGRAMMING_VERSION=6;
 export const CHANNELS=['PIERNAS','ISQUIO','GLÚTEOS','LUMBAR','DORSAL','TRAPECIO','ABDOM.','PECHO','BRAZO','EXTRA1'];
 const activation=[48,50,52,30,42,35,45,38,35,0],core=[30,32,38,32,40,30,65,35,32,0],metabolic=[60,62,65,35,58,45,60,55,50,0],recovery=[25,25,28,20,22,18,20,20,18,0];
 const torso=[55,55,58,35,68,50,60,66,60,0],legStrength=[65,68,70,35,58,42,60,55,48,0],legMain=[68,68,72,35,55,42,60,52,48,0];
@@ -97,15 +97,34 @@ export function sequenceGroups(block){
  const order=block.slots.map((_,i)=>i+1);
  return block.sequence==='exercise'?order.map(i=>[i]):block.sequence==='pairs'?Array.from({length:Math.ceil(order.length/2)},(_,i)=>order.slice(i*2,i*2+2)):[order];
 }
-export function varyMetabolicTiming(before,after,{enabled=true,beginner=false,forceBlock=null,solve,rng=Math.random}={}){
+export function varyMetabolicTiming(before,after,{enabled=true,beginner=false,forceBlock=null,forceAll=false,solve,rng=Math.random}={}){
  const result=structuredClone(after);let changed=0,skipped=0;
  if(!enabled)return {blocks:result,changed,skipped};
- for(const b of result){
-  const previous=before.find(x=>x.id===b.id),affected=forceBlock===b.id||previous&&(b.slots.length!==previous.slots.length||b.slots.some(s=>s.exerciseId!==previous.slots.find(p=>p.id===s.id)?.exerciseId));
-  if(!affected||b.phase==='recovery'||b.timingLocked||b.timingPolicy==='pending'||wiemsproProgram(b))continue;
-  const rule=(beginner?NOVICE_TIMINGS:METABOLIC_TIMINGS)[b.phase],old=solve(b),options=rule.variants.map(([on,off])=>({...b,preferredOn:on,preferredOff:off,timingPolicy:beginner?'beginner':'metabolic'})).filter(candidate=>{const t=solve(candidate);return !t.error&&t.on>=rule.minOn&&t.on<=rule.on&&t.off>=rule.off&&(old.error||t.on!==old.on||t.off!==old.off);});
+ for(const block of result){
+  const previous=before.find(item=>item.id===block.id);
+  const affected=forceAll||forceBlock===block.id||previous&&(
+    block.slots.length!==previous.slots.length||block.slots.some(slot=>slot.exerciseId!==previous.slots.find(item=>item.id===slot.id)?.exerciseId)
+  );
+  if(!affected||block.phase==='recovery'||block.timingLocked||block.timingPolicy==='pending'||wiemsproProgram(block))continue;
+  const rule=METABOLIC_TIMINGS[block.phase];
+  const reference=block.durationReference??block.targetSeconds;
+  const history=block.recentCycles??[];
+  const options=rule.variants
+    .filter(([on,off])=>!beginner||on<=30&&off>=20)
+    .map(([on,off])=>({...block,preferredOn:on,preferredOff:off,targetSeconds:reference,timingPolicy:beginner?'beginner':'metabolic'}))
+    .map(candidate=>({candidate,timing:solve(candidate)}))
+    .filter(({candidate,timing})=>!timing.error&&(
+      candidate.preferredOn!==block.preferredOn||candidate.preferredOff!==block.preferredOff
+    ));
   if(!options.length){skipped++;continue;}
-  Object.assign(b,options[Math.min(options.length-1,Math.floor(rng()*options.length))]);changed++;
+  const near=options.filter(({timing})=>Math.abs(timing.total-reference)<=Math.max(120,reference*.3));
+  const choices=near.length?near:options;
+  const fresh=choices.filter(({candidate})=>!history.includes(`${candidate.preferredOn}/${candidate.preferredOff}`));
+  const pool=fresh.length?fresh:choices;
+  const {candidate,timing}=pool[Math.min(pool.length-1,Math.floor(rng()*pool.length))];
+  const recentCycles=[...history,`${block.preferredOn}/${block.preferredOff}`].slice(-4);
+  Object.assign(block,candidate,{targetSeconds:timing.total,durationReference:reference,recentCycles});
+  changed++;
  }
  return {blocks:result,changed,skipped};
 }

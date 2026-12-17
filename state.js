@@ -1,12 +1,11 @@
-import {CATALOG_VERSION,SEED,PATTERNS,PHASES,EQUIPMENT,PATTERN_GROUP,FAMILY_LABELS} from './data.js?v=banco-variedad';
-import {PROFILES,EMPHASES} from './profiles.js';
-import {validateBackup,eligible,alternativeEligible} from './engine.js?v=banco-variedad';
-import {migrateProgramming,PHASE_ORDER_VERSION,PROGRAMMING_VERSION} from './metabolic.js?v=tiempos-bloques';
-import {upgradeNoviceBlocks} from './novice-presets.js';
-import {recommendedOrder} from './builder.js?v=tiempos-bloques';
-import {updateMetabolicDurationDefaults} from './session-variation.js?v=duraciones-fijas';
-import {GYM_EQUIPMENT} from './gym-catalog.js';
-import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js';
+import {CATALOG_VERSION,SEED,PATTERNS,PHASES,EQUIPMENT,PATTERN_GROUP,FAMILY_LABELS} from './data.js?v=ciclos-exactos';
+import {PROFILES,EMPHASES} from './profiles.js?v=ciclos-exactos';
+import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=ciclos-exactos';
+import {migrateProgramming,PHASE_ORDER_VERSION,PROGRAMMING_VERSION} from './metabolic.js?v=ciclos-exactos';
+import {upgradeNoviceBlocks} from './novice-presets.js?v=ciclos-exactos';
+import {recommendedOrder} from './builder.js?v=ciclos-exactos';
+import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
+import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=ciclos-exactos';
 export {CATALOG_VERSION};
 export function upgradeState(input){
   validateBackup(input,PATTERNS,PHASES,EQUIPMENT);
@@ -25,13 +24,13 @@ export function upgradeState(input){
   if(oldProgramming<PHASE_ORDER_VERSION){
     if(!oldProgramming)data.blocks=migrateProgramming(data.blocks,data.profile,data.emphasis);
     if(data.profile==='principiante')data.blocks=upgradeNoviceBlocks(data.blocks);
-    data.blocks=recommendedOrder(data.blocks);
+    if(data.template==='weekly')data.blocks=recommendedOrder(data.blocks);
   }
   if(oldProgramming<PROGRAMMING_VERSION){
-    if(data.profile!=='principiante'&&!isHypertrophyPlan(data))data.blocks=updateMetabolicDurationDefaults(data.blocks);
+    if(!isHypertrophyPlan(data))data.blocks=fitMetabolicDurations(data.template==='weekly'?recommendedOrder(data.blocks):data.blocks);
     const metabolicDraft=data.drafts?.metabolic;
-    if(metabolicDraft&&metabolicDraft.profile!=='principiante'){
-      metabolicDraft.blocks=updateMetabolicDurationDefaults(metabolicDraft.blocks);
+    if(metabolicDraft){
+      metabolicDraft.blocks=fitMetabolicDurations(metabolicDraft.template==='weekly'?recommendedOrder(metabolicDraft.blocks):metabolicDraft.blocks);
     }
     data.programmingVersion=PROGRAMMING_VERSION;
   }

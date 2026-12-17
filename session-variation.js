@@ -1,7 +1,7 @@
-import {roundBlockDurations,solveTiming} from './engine.js?v=minutos-enteros';
-import {METABOLIC_TIMINGS,varyMetabolicTiming} from './metabolic.js?v=tiempos-bloques';
-import {HYPERTROPHY_LIMIT,isHypertrophyBlock,isHypertrophyWork,plannedEmsSeconds,varyHypertrophyTiming} from './hypertrophy.js?v=rutina-parametros';
-import {wiemsproProgram} from './wiemspro.js?v=programas-ems';
+import {roundBlockDurations,solveTiming,fitMetabolicDurations} from './engine.js?v=ciclos-exactos';
+import {METABOLIC_TIMINGS,varyMetabolicTiming} from './metabolic.js?v=ciclos-exactos';
+import {HYPERTROPHY_LIMIT,isHypertrophyBlock,isHypertrophyWork,plannedEmsSeconds,varyHypertrophyTiming} from './hypertrophy.js?v=ciclos-exactos';
+import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 
 export const METABOLIC_SESSION_SECONDS=35*60;
 // Intermittent ON planning reference for the 35-minute ImpulsaFit session.
@@ -158,6 +158,12 @@ function redistributeDuration(blocks,indices,options){
 }
 
 export function varySessionProgramming(blocks,{profile,hypertrophy=false,rng=Math.random}={}){
+  if(!hypertrophy){
+    const varied=varyMetabolicTiming(blocks,blocks,{
+      forceAll:true,beginner:profile==='principiante',solve:solveTiming,rng
+    });
+    return fitMetabolicDurations(varied.blocks);
+  }
   const minutes=roundBlockDurations(blocks,{
     skip:block=>block.timingLocked,
     group:block=>hypertrophy&&isHypertrophyWork(block)

@@ -1,11 +1,11 @@
-import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=banco-variedad';
-import {METABOLIC_TIMINGS} from './metabolic.js?v=programas-ems';
-import {NOVICE_TIMINGS} from './novice-presets.js';
-import {validStimulation} from './stimulation.js?v=programas-ems';
-import {wiemsproProgram} from './wiemspro.js?v=programas-ems';
-import {GYM_EQUIPMENT} from './gym-catalog.js';
-import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily} from './exercise-rotation.js';
-import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=rutina-parametros';
+import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=ciclos-exactos';
+import {METABOLIC_TIMINGS} from './metabolic.js?v=ciclos-exactos';
+import {NOVICE_TIMINGS} from './novice-presets.js?v=ciclos-exactos';
+import {validStimulation} from './stimulation.js?v=ciclos-exactos';
+import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
+import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
+import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily} from './exercise-rotation.js?v=ciclos-exactos';
+import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=ciclos-exactos';
 export const VARIATION_MODES={zone:'Misma zona · más variedad',pattern:'Mismo patrón · más específico',block:'Todo el bloque · recomponer'};
 export function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
 export function parseTime(value,{wholeMinutes=false}={}) {
@@ -19,34 +19,53 @@ export function solveTiming(block) {
   const n=block.slots.length,T=block.targetSeconds;
   if(!n||!Number.isInteger(T)||T<=0)return {error:'Añade ejercicios y una duración válida.'};
   if(isHypertrophyBlock(block))return solveHypertrophyTiming(block);
-  const program=wiemsproProgram(block);
-  if(program){
-    const {on,off}=program;
-    const rounds=block.roundMode==='manual'?block.rounds:Math.min(100,Math.floor(T/(n*(on+off))));
-    const cycles=n*rounds,used=cycles*(on+off);
-    if(!Number.isInteger(rounds)||rounds<1||used>T)return {error:'La duración es insuficiente para las vueltas con el programa Wiemspro. Ajusta la duración o el número de vueltas.'};
-    return {rounds,cycles,on,off,buffer:T-used,total:T,work:cycles*on,score:0};
-  }
   const continuous=block.phase==='recovery';
-  if(!continuous&&(!Number.isFinite(block.preferredOn)||block.preferredOn<1||!Number.isFinite(block.preferredOff)||block.preferredOff<1))return {error:'Define el ON y el OFF de este bloque.'};
-  const preferredOn=Math.max(1,Number(block.preferredOn)||1), preferredOff=continuous?0:Math.max(1,Number(block.preferredOff)||1);
-  const candidates=block.roundMode==='manual'?[Math.max(1,Math.round(block.rounds))]:continuous?[1]:Array.from({length:Math.min(100,Math.floor(T/(n*2)))},(_,i)=>i+1);
-  let best=null;
-  for(const rounds of candidates) {
-    const cycles=n*rounds,cycle=Math.floor(T/cycles);
-    if(cycle<(continuous?1:2))continue;
-    let on=continuous?cycle:Math.max(1,Math.min(cycle-1,Math.round(cycle*preferredOn/(preferredOn+preferredOff))));
-    const rule=(block.timingPolicy==='beginner'?NOVICE_TIMINGS:METABOLIC_TIMINGS)[block.phase];
-    if(!continuous&&(block.timingPolicy==='beginner'||block.timingPolicy==='metabolic'&&block.roundMode!=='manual')){
-      if(cycle<rule.minOn+rule.off)continue;
-      on=Math.max(rule.minOn,Math.min(rule.on,cycle-rule.off,on));
-    }
-    const off=continuous?0:cycle-on,buffer=T-cycles*cycle;
-    const score=Math.abs(Math.log(cycle/(preferredOn+preferredOff))) + buffer/T*3;
-    if(!best||score<best.score)best={rounds,cycles,on,off,buffer,total:cycles*(on+off)+buffer,work:cycles*on,score};
+  const program=wiemsproProgram(block);
+  const on=continuous?null:program?.on??block.preferredOn;
+  const off=continuous?0:program?.off??block.preferredOff;
+  if(!continuous&&(!Number.isInteger(on)||on<1||!Number.isInteger(off)||off<1)){
+    return {error:'Define el ON y el OFF en segundos enteros.'};
   }
-  return best||{error:'La duración no permite completar todas las vueltas. Amplía el bloque o reduce las vueltas.'};
+  if(continuous){
+    const unit=leastCommonMultiple(60,n);
+    const total=Math.min(Math.floor(7200/unit)*unit,Math.max(unit,Math.floor(T/unit+.5)*unit));
+    return {rounds:1,cycles:n,on:total/n,off:0,buffer:0,total,work:total,score:0};
+  }
+  const roundSeconds=n*(on+off);
+  const roundStep=60/greatestCommonDivisor(60,roundSeconds);
+  const maximum=Math.floor(Math.min(100,7200/roundSeconds)/roundStep)*roundStep;
+  if(maximum<roundStep)return {error:'El ciclo y los ejercicios no caben en un bloque de hasta 120 minutos. Reduce ejercicios o el ON/OFF.'};
+  let rounds;
+  if(block.roundMode==='manual'){
+    rounds=block.rounds;
+    if(!Number.isInteger(rounds)||rounds<1||rounds>100||rounds%roundStep!==0||rounds>maximum){
+      return {error:`Usa un múltiplo de ${roundStep} vueltas para completar minutos enteros con este ON/OFF y estos ejercicios.`};
+    }
+  }else{
+    const approximate=T/roundSeconds/roundStep;
+    const lower=Math.floor(approximate)*roundStep;
+    rounds=[lower,lower+roundStep]
+      .filter(value=>value>=roundStep&&value<=maximum)
+      .sort((a,b)=>Math.abs(a*roundSeconds-T)-Math.abs(b*roundSeconds-T)||a-b)[0]??maximum;
+  }
+  const cycles=n*rounds,total=cycles*(on+off);
+  return {rounds,cycles,on,off,buffer:0,total,work:cycles*on,score:Math.abs(total-T)};
 }
+function greatestCommonDivisor(a,b){
+  while(b){const remainder=a%b;a=b;b=remainder;}
+  return a;
+}
+const leastCommonMultiple=(a,b)=>a/greatestCommonDivisor(a,b)*b;
+
+export function fitMetabolicDurations(blocks){
+  return blocks.map(block=>{
+    if(isHypertrophyBlock(block))return block;
+    const timing=solveTiming(block);
+    if(timing.error||timing.total===block.targetSeconds)return block;
+    return {...block,durationReference:block.durationReference??block.targetSeconds,targetSeconds:timing.total};
+  });
+}
+
 export function roundBlockDurations(blocks,{skip=()=>false,group=()=>0}={}){
   // Keep complementary fractions within the same time budget when both minute choices fit.
   const differences=new Map();
@@ -101,7 +120,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
   for(const b of result)for(const s of b.slots) {
     const e=records.get(s.exerciseId);
     const compatible=e&&eligible(e,b,s,filters);
-    const stableStrength=b.phase==='strength'&&compatible&&!blockId&&!slotId&&phase!=='strength';
+    const stableStrength=b.phase==='strength'&&compatible&&!blockId&&!slotId&&phase!=='strength'&&!(filters.level===3&&e.level===1&&!s.locked);
     const inScope=(!blockId||b.id===blockId)&&(!blockIds||blockIds.includes(b.id))&&(!slotId||s.id===slotId)&&(!phase||b.phase===phase);
     const target=inScope&&(!s.locked||slotId===s.id)&&!stableStrength;
     let mode=scope||(b.variation&&b.variation!=='inherit'?b.variation:filters.variation)||'pattern';
@@ -150,14 +169,16 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
       const essential=required.has(e.pattern)&&!essentialUsed.get(e.pattern)&&['strength','main'].includes(t.b.phase);
       return variety+Number(samePattern)+noise-Number(filters.beginner&&supported(e))-Number(essential)*10;
     };
-    const preferComplexity=t.b.phase==='metabolic';
+    const preferComplexity=t.b.phase==='metabolic'||filters.level===3&&!filters.beginner&&['main','strength','core'].includes(t.b.phase);
     const preferSala=isHypertrophyBlock(t.b)&&filters.equipment.includes('sala');
     const isMachine=exercise=>exercise.equipment.some(key=>GYM_EQUIPMENT.includes(key));
     const options=t.options.filter(({e})=>canUse(t,e)).sort((a,b)=>{
       const levelOrder=preferComplexity?b.e.level-a.e.level:0;
       const salaOrder=preferSala?Number(isMachine(b.e))-Number(isMachine(a.e)):0;
       const repeatOrder=Number(a.recentExercise!==undefined)-Number(b.recentExercise!==undefined);
-      return salaOrder||repeatOrder||levelOrder||score(a)-score(b);
+      const crossOrder=filters.level===3&&['main','core','metabolic'].includes(t.b.phase)?Number(b.e.trainingStyle==='crosstraining')-Number(a.e.trainingStyle==='crosstraining'):0;
+      const usedFamilyOrder=(familyUsed.get(a.family)||0)-(familyUsed.get(b.family)||0);
+      return salaOrder||levelOrder||crossOrder||usedFamilyOrder||repeatOrder||score(a)-score(b);
     });
     for(const {e} of options) {
       occupied.add(e.id);track(e,t.b,1);t.s.exerciseId=e.id;t.s.pattern=e.pattern;

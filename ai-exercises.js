@@ -1,4 +1,4 @@
-import {EQUIPMENT,FAMILY_LABELS,MOVEMENT_LEVELS,PATTERNS,PHASES,SEED,exerciseInBankPhase} from './data.js?v=banco-variedad';
+import {EQUIPMENT,FAMILY_LABELS,MOVEMENT_LEVELS,PATTERNS,PHASES,SEED,exerciseInBankPhase} from './data.js?v=ciclos-exactos';
 
 const ROOT='https://openrouter.ai';
 const CHAT='/api/v1/chat/completions';

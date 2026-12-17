@@ -1,12 +1,13 @@
-import {formatTime,solveTiming} from './engine.js?v=banco-variedad';
-import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=tiempos-bloques';
-import {stimulationForBlock,formatRamp} from './stimulation.js?v=programas-ems';
-import {metabolicWorkSummary} from './session-variation.js?v=duraciones-fijas';
-import {EMPHASES,PROFILES} from './profiles.js';
+import {exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=ciclos-exactos';
+import {formatTime,solveTiming} from './engine.js?v=ciclos-exactos';
+import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=ciclos-exactos';
+import {stimulationForBlock,formatRamp} from './stimulation.js?v=ciclos-exactos';
+import {metabolicWorkSummary} from './session-variation.js?v=ciclos-exactos';
+import {EMPHASES,PROFILES} from './profiles.js?v=ciclos-exactos';
 import {
   HYPERTROPHY_GROUPS,hypertrophyMuscleProposal,hypertrophyStimulation,
   isHypertrophyPlan,isHypertrophyWork
-} from './hypertrophy.js?v=rutina-parametros';
+} from './hypertrophy.js?v=ciclos-exactos';
 
 const range=([min,max])=>min===max?String(min):`${min}-${max}`;
 const join=parts=>parts.filter(Boolean).join('  ·  ');
@@ -29,7 +30,7 @@ function channelTable(block,database,profile,emphasis,hypertrophy){
 export function routineSheet(plan){
   const {blocks,database,profile='sin-definir',emphasis='equilibrado'}=plan;
   const hypertrophy=isHypertrophyPlan(plan);
-  const exercises=new Map(database.map(exercise=>[exercise.id,exercise.name]));
+  const exercises=new Map(database.map(exercise=>[exercise.id,exercise]));
   const timings=blocks.map(solveTiming);
   const invalid=timings.find(timing=>timing.error);
   if(invalid)throw new Error(invalid.error);
@@ -79,7 +80,8 @@ export function routineSheet(plan){
         intervals,effort,rest,order,
         program:program?`Wiemspro · ${program.name}`:'',
         pulse,
-        exercises:block.slots.map(slot=>exercises.get(slot.exerciseId)),
+        exercises:block.slots.map(slot=>exercises.get(slot.exerciseId)?.name),
+        visuals:block.slots.map(slot=>exerciseVisuals(exercises.get(slot.exerciseId))),
         channels:channelTable(block,database,profile,emphasis,hypertrophy)
       };
     })
@@ -118,102 +120,136 @@ function wrap(text,font,size,width,supported){
   return lines;
 }
 
-export async function renderRoutinePdf(sheet){
-  const {PDFDocument,PageSizes,StandardFonts,rgb}=await import('./pdf-lib.esm.min.js');
+export async function renderRoutinePdf(sheet,{imageBytes}={}){
+  const {PDFDocument,StandardFonts,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath}=await import('./pdf-lib.esm.min.js');
   const pdf=await PDFDocument.create();
-  pdf.setTitle(sheet.title);
-  pdf.setAuthor('ImpulsaFit');
-  pdf.setLanguage('es');
+  pdf.setTitle(sheet.title);pdf.setAuthor('ImpulsaFit');pdf.setLanguage('es');
   const regular=await pdf.embedFont(StandardFonts.Helvetica);
   const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
   const supported=new Set(regular.getCharacterSet());
-  const ink=rgb(.07,.15,.17),muted=rgb(.26,.34,.36),accent=rgb(.01,.36,.38);
-  const soft=rgb(.91,.97,.97),lineColor=rgb(.82,.88,.88);
-  const [width,height]=PageSizes.A4;
-  const margin=35,contentWidth=width-margin*2,bodyWidth=contentWidth-20,bottom=43;
-  let page,y;
-  function draw(value,x,top,{font=regular,size=10,color=ink}={}){
-    page.drawText(String(value),{x,y:top-size,font,size,color});
+  const ink=rgb(.07,.15,.17),muted=rgb(.29,.36,.38),accent=rgb(.01,.36,.38);
+  const soft=rgb(.92,.97,.97),lineColor=rgb(.8,.87,.87);
+  const size=[841.89,595.28],margin=22,gap=18,columnWidth=(size[0]-margin*2-gap)/2;
+  const bottom=30;
+  let atlas=null;
+  const hasImages=sheet.blocks.some(block=>block.visuals?.some(images=>images.length));
+  if(hasImages){
+    try{
+      if(!imageBytes){
+        const response=await fetch(ATLAS_URL,{signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw Error('Imagen no disponible');
+        imageBytes=await response.arrayBuffer();
+      }
+      atlas=await pdf.embedJpg(imageBytes);
+    }catch{
+      sheet.imageNotice='PDF descargado. Algunas imágenes no estaban disponibles. Vuelve a descargar con conexión.';
+    }
   }
-  function textRows(value,{font=regular,size=10,color=ink,x=margin+10,maxWidth=bodyWidth}={}){
-    return wrap(value,font,size,maxWidth,supported).map(line=>({
-      height:size+4,draw:top=>draw(line,x,top,{font,size,color})
-    }));
-  }
-  function paint(row){
-    row.draw(y);
-    y-=row.height;
+  let page,y,column=0,contentTop=0;
+  const columnX=()=>margin+column*(columnWidth+gap);
+  const lines=(value,font=regular,fontSize=9,width=columnWidth)=>wrap(String(value||''),font,fontSize,width,supported);
+  function draw(value,x,top,{font=regular,fontSize=9,color=ink}={}){
+    const clean=lines(value,font,fontSize,2000).join(' ');
+    if(clean)page.drawText(clean,{x,y:top-fontSize,font,size:fontSize,color});
   }
   function newPage(){
-    page=pdf.addPage(PageSizes.A4);
-    y=height-margin;
-    draw('IMPULSAFIT  /  FICHA WIEMSPRO',margin,y,{font:bold,size:9,color:accent});
-    y-=17;
-    textRows(sheet.title,{font:bold,size:18,x:margin,maxWidth:contentWidth}).forEach(paint);
-    textRows(sheet.summary,{x:margin,maxWidth:contentWidth}).forEach(paint);
-    draw(sheet.profileNote||'Rampa y pulso · programa individual',margin,y-1,{
-      font:sheet.profileNote?bold:regular,size:9,color:sheet.profileNote?accent:muted
-    });
-    y-=20;
+    page=pdf.addPage(size);column=0;y=size[1]-margin;
+    draw('IMPULSAFIT  /  FICHA WIEMSPRO',margin,y,{font:bold,fontSize:8,color:accent});
+    y-=12;
+    for(const title of lines(sheet.title,bold,15,size[0]-margin*2)){draw(title,margin,y,{font:bold,fontSize:15});y-=17;}
+    for(const summary of lines(sheet.summary,regular,8.5,size[0]-margin*2)){draw(summary,margin,y,{fontSize:8.5,color:muted});y-=11;}
+    if(sheet.profileNote){draw(sheet.profileNote,margin,y,{font:bold,fontSize:8.5,color:accent});y-=11;}
+    contentTop=y-7;y=contentTop;
   }
-  function headingRow(block,continued=false){
-    const heading=block.heading+(continued?' (cont.)':'');
-    const lines=wrap(heading,bold,12,bodyWidth-60,supported);
-    const rowHeight=lines.length*15+12;
-    return {height:rowHeight+6,draw:top=>{
-      page.drawRectangle({x:margin,y:top-rowHeight,width:contentWidth,height:rowHeight,color:soft});
-      lines.forEach((line,i)=>draw(line,margin+10,top-6-i*15,{font:bold,size:12}));
-      const size=11;
-      draw(block.duration,width-margin-10-bold.widthOfTextAtSize(block.duration,size),top-6,{font:bold,size,color:accent});
-    }};
+  function nextColumn(){
+    if(column===0){column=1;y=contentTop;}
+    else newPage();
   }
-  function tableRow({columns,rows}){
-    const rowHeight=14,labelWidth=78,labelSize=7.6,x=margin+10;
-    const widths=columns.map(label=>bold.widthOfTextAtSize(label,labelSize));
-    const gap=(bodyWidth-labelWidth-widths.reduce((sum,w)=>sum+w,0))/columns.length;
-    let next=x+labelWidth;
-    const positions=widths.map(width=>{
-      const position=next;
-      next+=width+gap;
-      return position;
+  function paragraph(value,{font=regular,fontSize=8.5,color=muted}={}){
+    return lines(value,font,fontSize,columnWidth-10).map(text=>({height:fontSize+2,paint:top=>draw(text,columnX()+5,top,{font,fontSize,color})}));
+  }
+  function blockHeading(block,continued=false){
+    const label=block.heading+(continued?' (cont.)':'');
+    const titles=lines(label,bold,10.5,columnWidth-60);
+    const height=5+titles.length*12;
+    page.drawRectangle({x:columnX(),y:y-height,width:columnWidth,height,color:soft});
+    titles.forEach((text,i)=>draw(text,columnX()+5,y-2-i*12,{font:bold,fontSize:10.5}));
+    draw(block.duration,columnX()+columnWidth-5-bold.widthOfTextAtSize(block.duration,9),y-3,{font:bold,fontSize:9,color:accent});
+    y-=height+4;
+  }
+  function visual(index,x,top,width){
+    const height=width*144/256,col=index%ATLAS_COLUMNS,row=Math.floor(index/ATLAS_COLUMNS);
+    page.pushOperators(pushGraphicsState(),rectangle(x,top-height,width,height),clip(),endPath());
+    page.drawImage(atlas,{
+      x:x-col*width,y:top-height-(ATLAS_ROWS-row-1)*height,
+      width:width*ATLAS_COLUMNS,height:height*ATLAS_ROWS
     });
-    return {height:(rows.length+1)*rowHeight+6,draw:top=>{
-      columns.forEach((label,i)=>draw(label,positions[i],top,{font:bold,size:labelSize,color:muted}));
-      page.drawLine({start:{x,y:top-rowHeight+2},end:{x:x+bodyWidth,y:top-rowHeight+2},thickness:.55,color:lineColor});
-      rows.forEach(({label,values},i)=>{
-        const rowTop=top-(i+1)*rowHeight;
-        draw(label,x,rowTop,{font:bold,size:9});
-        values.forEach((value,j)=>draw(value,positions[j],rowTop,{size:9}));
+    page.pushOperators(popGraphicsState());
+  }
+  function exerciseRows(block){
+    const cardGap=10,cardWidth=(columnWidth-cardGap)/2;
+    const rows=[];
+    for(let i=0;i<block.exercises.length;i+=2){
+      const cards=block.exercises.slice(i,i+2).map((name,j)=>{
+        const images=atlas?(block.visuals?.[i+j]||[]).slice(0,2):[];
+        const pictureWidth=images.length?65:0;
+        const title=lines(`${i+j+1}. ${name}`,regular,9,cardWidth-pictureWidth-(images.length?5:0));
+        const height=Math.max(images.length?38:0,title.length*10.4)+7;
+        return {images,pictureWidth,title,height};
       });
+      rows.push({height:Math.max(...cards.map(card=>card.height)),paint:top=>{
+        cards.forEach((card,j)=>{
+          const x=columnX()+j*(cardWidth+cardGap);
+          card.images.forEach((image,k)=>visual(image.index,x+k*card.pictureWidth/card.images.length,top-1,card.pictureWidth/card.images.length));
+          const textX=x+card.pictureWidth+(card.images.length?5:0);
+          card.title.forEach((text,n)=>draw(text,textX,top-n*10.4));
+        });
+      }});
+    }
+    return rows;
+  }
+  function channelRow(table){
+    const {columns,rows}=table;
+    const labels={'PIERNAS':'CUAD.','ISQUIO':'ISQ.','GLÚTEOS':'GLUT.','LUMBAR':'LUMB.','DORSAL':'DORS.','TRAPECIO':'TRAP.','ABDOM.':'ABD.','PECHO':'PECT.','BRAZO':'BRAZ.','EXTRA1':'E1','HOMBROS':'HOMB.','GEMELOS':'GEM.'};
+    const labelWidth=62,cell=(columnWidth-labelWidth)/columns.length;
+    return {height:(rows.length+1)*11+5,paint:top=>{
+      columns.forEach((label,index)=>draw(labels[label]||label,columnX()+labelWidth+index*cell,top,{font:bold,fontSize:7.3,color:muted}));
+      rows.forEach(({label,values},row)=>{
+        draw(label,columnX(),top-(row+1)*11,{font:bold,fontSize:8});
+        values.forEach((value,index)=>draw(value,columnX()+labelWidth+index*cell,top-(row+1)*11,{fontSize:8.5}));
+      });
+      page.drawLine({start:{x:columnX(),y:top+2},end:{x:columnX()+columnWidth,y:top+2},thickness:.4,color:lineColor});
     }};
   }
   newPage();
-  const pageCapacity=y-bottom;
   for(const block of sheet.blocks){
-    const heading=headingRow(block);
     const rows=[
-      ...textRows(block.program||'',{font:bold}),
-      ...textRows(block.intervals,{font:bold}),
-      ...[block.pulse||'',block.effort,block.rest,block.order].flatMap(value=>textRows(value,{size:9,color:muted})),
-      ...block.exercises.flatMap((exercise,i)=>textRows(`${i+1}. ${exercise}`)),
-      ...(block.channels?[tableRow(block.channels)]:[])
+      ...paragraph(block.program,{font:bold,color:ink}),
+      ...paragraph(block.intervals,{font:bold,color:ink}),
+      ...paragraph(block.effort),
+      ...paragraph(block.rest),
+      ...paragraph(block.order),
+      ...(block.program?paragraph(block.pulse,{fontSize:8}):[]),
+      ...exerciseRows(block),
+      ...(block.channels?[channelRow(block.channels)]:[])
     ];
-    const blockHeight=heading.height+rows.reduce((total,row)=>total+row.height,0);
-    if(y-bottom<Math.min(blockHeight,pageCapacity))newPage();
-    paint(heading);
+    const headingHeight=9+lines(block.heading,bold,10.5,columnWidth-60).length*12;
+    const height=headingHeight+rows.reduce((sum,row)=>sum+row.height,0)+8;
+    if(y-bottom<Math.min(height,contentTop-bottom))nextColumn();
+    blockHeading(block);
     for(const row of rows){
-      if(y-bottom<row.height){
-        newPage();
-        paint(headingRow(block,true));
-      }
-      paint(row);
+      if(y-bottom<row.height){nextColumn();blockHeading(block,true);}
+      row.paint(y);y-=row.height;
     }
-    y-=9;
+    y-=8;
   }
   const pages=pdf.getPages();
-  pages.forEach((current,i)=>{
+  pages.forEach((current,index)=>{
     page=current;
-    draw(`${i+1} / ${pages.length}`,width-margin-25,29,{size:8,color:muted});
+    const note=sheet.imageNotice?'Imágenes no disponibles en esta descarga':
+      'Imágenes de referencia de gestos/componentes · Open Exercise Illustrations · CC0. Pulso: comprobar en el equipo.';
+    draw(note,margin,19,{fontSize:7,color:muted});
+    draw(`${index+1} / ${pages.length}`,size[0]-margin-22,19,{fontSize:8,color:muted});
   });
   return pdf.save();
 }

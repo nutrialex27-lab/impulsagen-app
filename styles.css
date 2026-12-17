@@ -64,3 +64,20 @@
 .ai-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .ai-connect-form{flex:1 1 100%;display:grid;gap:10px;align-items:end;grid-template-columns:minmax(0,1fr) auto}
 .ai-error{color:#923c32}
+
+/* Compact movement references, shared with the downloadable sheet. */
+.exercise-gallery{margin:14px 18px 4px;padding-top:12px;border-top:1px solid var(--border,#d9e3e3)}
+.gallery-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:9px;font-size:.875rem}
+.gallery-head>span{color:#5d6e72;font-size:.8rem}
+.visual-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.visual-card{display:flex;flex-direction:column;justify-content:flex-start;gap:5px;min-width:0;padding:5px;border:1px solid #d5e0e0;border-radius:8px;background:#fff;text-align:left;color:#15272d}
+.visual-frames{display:flex;width:100%;gap:3px;align-items:center;min-height:44px;background:#11191d;border-radius:5px;overflow:hidden}
+.exercise-visual{flex:1;min-width:0;aspect-ratio:16/9;background-image:url('./exercise-atlas.jpg?v=ciclos-exactos');background-repeat:no-repeat;background-size:var(--visual-width) var(--visual-height);background-position:var(--visual-x) var(--visual-y);background-color:#11191d;border-radius:4px}
+.visual-name{font-size:.875rem;line-height:1.28;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.no-visual{color:#d7e4e6;padding:8px;font-size:.8rem}
+.visual-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.visual-detail figure{margin:0;min-width:0}
+.visual-detail figcaption{font-size:.875rem;color:#52666b;margin-top:5px}
+#visualDialog{max-width:min(95vw,980px)}
+@media(max-width:620px){.visual-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-head{align-items:flex-start;flex-direction:column;gap:3px}.exercise-gallery{margin-inline:12px}}
+@media print{.exercise-gallery{break-inside:avoid}.visual-card{box-shadow:none}.exercise-visual{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

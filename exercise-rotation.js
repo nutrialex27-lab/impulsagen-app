@@ -21,6 +21,7 @@ const MOVEMENT_FAMILIES={
 
 export function rotationFamily(exercise){
   const {pattern,family}=exercise;
+  if(exercise.trainingStyle==='crosstraining')return family;
   const match=MOVEMENT_FAMILIES[pattern]?.find(([form])=>form.test(family));
   return `${pattern}:${match?.[1]??family}`;
 }

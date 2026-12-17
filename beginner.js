@@ -1,8 +1,8 @@
-import {PHASES} from './data.js?v=banco-variedad';
-import {applyEmphasis} from './profiles.js';
-import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=banco-variedad';
-import {PHASE_PATTERNS} from './builder.js?v=programas-ems';
-import {NOVICE_TIMINGS,noviceTiming,upgradeNoviceBlocks} from './novice-presets.js';
+import {PHASES} from './data.js?v=ciclos-exactos';
+import {applyEmphasis} from './profiles.js?v=ciclos-exactos';
+import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=ciclos-exactos';
+import {PHASE_PATTERNS} from './builder.js?v=ciclos-exactos';
+import {NOVICE_TIMINGS,noviceTiming,upgradeNoviceBlocks} from './novice-presets.js?v=ciclos-exactos';
 
 export const BEGINNER_TOTAL_SECONDS=1200;
 const BUDGET=Object.fromEntries(Object.entries(NOVICE_TIMINGS).map(([phase,r])=>[phase,r.seconds]));

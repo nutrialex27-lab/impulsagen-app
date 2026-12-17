@@ -3,7 +3,7 @@
 // volume and perceived intensity do not make this a first-contact protocol.
 // The WB-EMS consensus does not validate these percentages or long ON phases.
 // https://doi.org/10.3389/fphys.2023.1174103
-import {METABOLIC_TIMINGS} from './metabolic-presets.js';
+import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
 const BUDGET={activation:240,strength:180,main:360,core:120,metabolic:120,recovery:180};
 export const NOVICE_TIMINGS=Object.fromEntries(Object.entries(METABOLIC_TIMINGS).map(([phase,r])=>[phase,{...structuredClone(r),seconds:BUDGET[phase],...(phase==='recovery'?{on:BUDGET[phase]}:{})}]));
 // PIERNAS, ISQUIO, GLÚTEOS, LUMBAR, DORSAL, TRAPECIO, ABDOM., PECHO, BRAZO, EXTRA1.

@@ -1,4 +1,4 @@
-import {wiemsproProgram} from './wiemspro.js?v=programas-ems';
+import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 
 // Frequency ranges and ramps from the ImpulsaFit metabolic sheets.
 const METABOLIC_STIMULATION={
