@@ -1,3 +1,4 @@
+import {matchesSlotFamily} from './slot-criteria.js?v=criterios-ampliados';
 import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=ciclos-exactos';
 import {METABOLIC_TIMINGS} from './metabolic.js?v=ciclos-exactos';
 import {NOVICE_TIMINGS} from './novice-presets.js?v=ciclos-exactos';
@@ -5,7 +6,7 @@ import {validStimulation} from './stimulation.js?v=ciclos-exactos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
 import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies} from './exercise-rotation.js?v=movimientos-distintos';
-import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=ciclos-exactos';
+import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=criterios-ampliados';
 export const VARIATION_MODES={zone:'Misma zona · más variedad',pattern:'Mismo patrón · más específico',block:'Todo el bloque · recomponer'};
 export function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
 export function parseTime(value,{wholeMinutes=false}={}) {
@@ -93,10 +94,10 @@ export function eligible(exercise,block,slot,filters) {
     if(hypertrophy&&GYM_EQUIPMENT.includes(key))return filters.equipment.includes('sala');
     return key!=='sala'&&filters.equipment.includes(key);
   };
-  return exercise.enabled && exercise.pattern===slot.pattern && exercise.phases.includes(block.phase) && exercise.level<=filters.level && (!filters.beginner||beginnerSuitable(exercise)) && exercise.equipment.every(hasMaterial) && (!filters.noFloor||!['suelo','tumbado'].includes(exercise.position)) && (!filters.noOverhead||!exercise.flags.includes('overhead')) && (!filters.noTravel||!exercise.flags.includes('desplazamiento')) && hypertrophyExerciseSuitable(exercise,block);
+  return exercise.enabled && matchesSlotFamily(exercise,slot) && exercise.pattern===slot.pattern && exercise.phases.includes(block.phase) && exercise.level<=filters.level && (!filters.beginner||beginnerSuitable(exercise)) && exercise.equipment.every(hasMaterial) && (!filters.noFloor||!['suelo','tumbado'].includes(exercise.position)) && (!filters.noOverhead||!exercise.flags.includes('overhead')) && (!filters.noTravel||!exercise.flags.includes('desplazamiento')) && hypertrophyExerciseSuitable(exercise,block);
 }
 export function alternativeEligible(exercise,block,slot,filters,scope='pattern') {
-  if(!exerciseInBankPhase(exercise,block.phase))return false;
+  if(!exerciseInBankPhase(exercise,block.phase)||!matchesSlotFamily(exercise,slot))return false;
   if(isHypertrophyWork(block)&&exercise.pattern!==slot.pattern)return false;
   if(!eligible(exercise,block,{...slot,pattern:exercise.pattern},filters))return false;
   if(scope==='block')return true;
@@ -156,7 +157,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
       const family=rotationFamily(e);
       return {e,family,noise:rng(),recentExercise:recent.exercises.get(e.id),recentFamily:recent.families.get(family)};
     });
-    if(!t.options.length)return {error:`Sin alternativas para «${t.b.name} · ${t.s.pattern}». Añade ejercicios compatibles, amplía el material o revisa los filtros.`};
+    if(!t.options.length)return {error:`Sin alternativas para «${t.b.name} · ${t.s.pattern}». ${t.s.family?'Esta familia no tiene otra variante disponible; elige «todas las variantes» en el criterio del hueco o revisa los filtros.':'Añade ejercicios compatibles, amplía el material o revisa los filtros.'}`};
     t.advancedLevel=t.b.phase==='main'&&filters.level===3&&!isHypertrophyBlock(t.b)
       ? Math.max(...t.options.map(({e})=>e.level)):null;
   }
@@ -267,7 +268,7 @@ export function validateBackup(data,patterns,phases,equipment) {
       if(b.durationReference!==undefined&&(!Number.isInteger(b.durationReference)||b.durationReference<1||b.durationReference>7200))return false;
       if(b.recentExerciseIds!==undefined&&(!Array.isArray(b.recentExerciseIds)||b.recentExerciseIds.length>RECENT_EXERCISE_LIMIT||!b.recentExerciseIds.every(id=>str(id,100))))return false;
       if(!str(b.id,100)||bid.has(b.id)||!str(b.name,140)||!b.name.trim()||!Object.hasOwn(phases,b.phase)||!Number.isInteger(b.targetSeconds)||b.targetSeconds<1||b.targetSeconds>7200||!onValid||!offValid||!channelsValid||!validStimulation(b.stimulation)||(b.timingPolicy!==undefined&&!['metabolic','custom','pending','beginner','hypertrophy','no-ems'].includes(b.timingPolicy))||(b.timingLocked!==undefined&&typeof b.timingLocked!=='boolean')||(b.sequence!==undefined&&!['circuit','pairs','exercise'].includes(b.sequence))||!['manual','auto'].includes(b.roundMode)||!Number.isInteger(b.rounds)||b.rounds<1||b.rounds>100||!str(b.notes)||!Array.isArray(b.slots)||!b.slots.length||b.slots.length>12||(b.variation!==undefined&&b.variation!=='inherit'&&!Object.hasOwn(VARIATION_MODES,b.variation)))return false;
-      bid.add(b.id);for(const s of b.slots){if(!str(s.id,100)||sid.has(s.id)||!Object.hasOwn(patterns,s.pattern)||typeof s.locked!=='boolean'||(s.exerciseId!==null&&!str(s.exerciseId,100)))return false;sid.add(s.id);}
+      bid.add(b.id);for(const s of b.slots){if(!str(s.id,100)||sid.has(s.id)||!Object.hasOwn(patterns,s.pattern)||typeof s.locked!=='boolean'||(s.family!==undefined&&(!str(s.family,100)||!s.family.trim()))||(s.exerciseId!==null&&!str(s.exerciseId,100)))return false;sid.add(s.id);}
       if(isHypertrophyBlock(b)&&!validHypertrophyBlock(b))return false;
     }
     return true;

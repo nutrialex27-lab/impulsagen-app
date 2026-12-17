@@ -1,11 +1,11 @@
 import {CATALOG_VERSION,SEED,PATTERNS,PHASES,EQUIPMENT,PATTERN_GROUP,FAMILY_LABELS} from './data.js?v=ciclos-exactos';
-import {PROFILES,EMPHASES} from './profiles.js?v=ciclos-exactos';
-import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=ciclos-exactos';
+import {PROFILES,EMPHASES} from './profiles.js?v=criterios-ampliados';
+import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=criterios-ampliados';
 import {migrateProgramming,PHASE_ORDER_VERSION,PROGRAMMING_VERSION} from './metabolic.js?v=ciclos-exactos';
 import {upgradeNoviceBlocks} from './novice-presets.js?v=ciclos-exactos';
-import {recommendedOrder} from './builder.js?v=ciclos-exactos';
+import {recommendedOrder} from './builder.js?v=criterios-ampliados';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
-import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=ciclos-exactos';
+import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=criterios-ampliados';
 export {CATALOG_VERSION};
 export function upgradeState(input){
   validateBackup(input,PATTERNS,PHASES,EQUIPMENT);
@@ -42,7 +42,8 @@ export function manualCandidates(blocks,database,filters,{blockId,slotId,pattern
   const occupied=new Set(blocks.flatMap(b=>b.slots.filter(s=>s.id!==slotId).map(s=>s.exerciseId))),avoid=new Set(avoidIds);
   const q=query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
   const current=database.find(e=>e.id===slot.exerciseId),scope=pattern==='all'?'block':pattern==='zone'?'zone':'pattern';
-  const criterion={...slot,pattern:isHypertrophyWork(block)||['all','zone'].includes(pattern)?slot.pattern:pattern};
+  const {family:slotFamily,...unrestricted}=slot;
+  const criterion={...unrestricted,pattern:isHypertrophyWork(block)||['all','zone'].includes(pattern)?slot.pattern:pattern};
   return database.filter(e=>(!family||e.family===family)&&!occupied.has(e.id)&&(!avoid.has(e.id)||e.id===slot.exerciseId)&&alternativeEligible(e,block,criterion,filters,scope)&&(!q||`${e.name} ${PATTERNS[e.pattern]} ${e.family} ${FAMILY_LABELS[e.family]||''} ${e.cue} ${e.equipment.map(k=>EQUIPMENT[k]).join(' ')}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').includes(q))).sort((a,b)=>{
     const levelOrder=block.phase==='metabolic'?b.level-a.level:0;
     const salaOrder=isHypertrophyBlock(block)?Number(b.equipment.some(key=>GYM_EQUIPMENT.includes(key)))-Number(a.equipment.some(key=>GYM_EQUIPMENT.includes(key))):0;

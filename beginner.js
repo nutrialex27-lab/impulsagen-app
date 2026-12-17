@@ -1,7 +1,7 @@
 import {PHASES} from './data.js?v=ciclos-exactos';
-import {applyEmphasis} from './profiles.js?v=ciclos-exactos';
-import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=movimientos-distintos';
-import {PHASE_PATTERNS} from './builder.js?v=ciclos-exactos';
+import {applyEmphasis} from './profiles.js?v=criterios-ampliados';
+import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=criterios-ampliados';
+import {PHASE_PATTERNS} from './builder.js?v=criterios-ampliados';
 import {NOVICE_TIMINGS,noviceTiming,upgradeNoviceBlocks} from './novice-presets.js?v=ciclos-exactos';
 
 export const BEGINNER_TOTAL_SECONDS=1200;
@@ -34,6 +34,7 @@ export function adaptBeginner(blocks,database,filters,{emphasis='equilibrado',re
     if(s.exerciseId)replaced++;if(s.locked)releasedPins++;
     s.exerciseId=null;s.locked=false;
     if(!database.some(e=>eligible(e,b,s,nextFilters))){
+      delete s.family;
       const fallbacks=[...PHASE_PATTERNS[b.phase].slice(i%PHASE_PATTERNS[b.phase].length),...PHASE_PATTERNS[b.phase]];
       const pattern=fallbacks.find(pattern=>database.some(e=>eligible(e,b,{...s,pattern},nextFilters)));
       if(!pattern)return {error:`Sin opciones sencillas para ${PHASES[b.phase]}. Revisa el material disponible o las fichas. Tu sesión se conserva.`};
