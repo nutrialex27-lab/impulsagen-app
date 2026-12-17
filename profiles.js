@@ -15,7 +15,7 @@ export function applyEmphasis(blocks,emphasis){
     } else if(emphasis==='torso')patterns=['empuje','cadera','biceps','hombro','tiron','rodilla','triceps'];
     else if(emphasis==='piernas')patterns=['rodilla','flexionrodilla','tiron','abduccion','empuje','cadera'];
     else patterns=b.slots.length<=4?['cadera','rodilla','tiron','empuje']:['cadera','empuje','rodilla','tiron','gemelo','hombro'];
-    b.slots.forEach((s,i)=>{if(!s.locked&&!s.family&&!(b.phase==='strength'&&s.exerciseId))s.pattern=patterns[i%patterns.length];});
+    b.slots.forEach((s,i)=>{if(!s.locked&&!(b.phase==='strength'&&s.exerciseId))s.pattern=patterns[i%patterns.length];});
   }
   // Adapt the main block to the actual strength basics already chosen by the
   // trainer, instead of assuming a fixed push/pull or knee/hip pairing.
@@ -23,7 +23,7 @@ export function applyEmphasis(blocks,emphasis){
   const basics=['rodilla','cadera','empuje','tiron'],group=p=>PATTERN_GROUP[p];
   const counts=new Map();for(const b of primary)for(const s of b.slots)counts.set(s.pattern,(counts.get(s.pattern)||0)+1);
   for(const pattern of basics)if(!counts.get(pattern)){
-    const candidates=result.filter(b=>b.phase==='main').flatMap(b=>b.slots).filter(s=>!s.locked&&!s.family&&(!basics.includes(s.pattern)||(counts.get(s.pattern)||0)>1));
+    const candidates=result.filter(b=>b.phase==='main').flatMap(b=>b.slots).filter(s=>!s.locked&&(!basics.includes(s.pattern)||(counts.get(s.pattern)||0)>1));
     const slot=candidates.find(s=>group(s.pattern)===group(pattern))||candidates[0];
     if(slot){counts.set(slot.pattern,counts.get(slot.pattern)-1);slot.pattern=pattern;counts.set(pattern,1);}
   }

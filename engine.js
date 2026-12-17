@@ -1,12 +1,11 @@
-import {matchesSlotFamily} from './slot-criteria.js?v=criterios-ampliados';
 import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=ciclos-exactos';
 import {METABOLIC_TIMINGS} from './metabolic.js?v=ciclos-exactos';
 import {NOVICE_TIMINGS} from './novice-presets.js?v=ciclos-exactos';
 import {validStimulation} from './stimulation.js?v=ciclos-exactos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
-import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies} from './exercise-rotation.js?v=movimientos-distintos';
-import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=criterios-ampliados';
+import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies,withoutSlotFamilies} from './exercise-rotation.js?v=cambio-directo';
+import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=cambio-directo';
 export const VARIATION_MODES={zone:'Misma zona · más variedad',pattern:'Mismo patrón · más específico',block:'Todo el bloque · recomponer'};
 export function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
 export function parseTime(value,{wholeMinutes=false}={}) {
@@ -94,10 +93,10 @@ export function eligible(exercise,block,slot,filters) {
     if(hypertrophy&&GYM_EQUIPMENT.includes(key))return filters.equipment.includes('sala');
     return key!=='sala'&&filters.equipment.includes(key);
   };
-  return exercise.enabled && matchesSlotFamily(exercise,slot) && exercise.pattern===slot.pattern && exercise.phases.includes(block.phase) && exercise.level<=filters.level && (!filters.beginner||beginnerSuitable(exercise)) && exercise.equipment.every(hasMaterial) && (!filters.noFloor||!['suelo','tumbado'].includes(exercise.position)) && (!filters.noOverhead||!exercise.flags.includes('overhead')) && (!filters.noTravel||!exercise.flags.includes('desplazamiento')) && hypertrophyExerciseSuitable(exercise,block);
+  return exercise.enabled && exercise.pattern===slot.pattern && exercise.phases.includes(block.phase) && exercise.level<=filters.level && (!filters.beginner||beginnerSuitable(exercise)) && exercise.equipment.every(hasMaterial) && (!filters.noFloor||!['suelo','tumbado'].includes(exercise.position)) && (!filters.noOverhead||!exercise.flags.includes('overhead')) && (!filters.noTravel||!exercise.flags.includes('desplazamiento')) && hypertrophyExerciseSuitable(exercise,block);
 }
 export function alternativeEligible(exercise,block,slot,filters,scope='pattern') {
-  if(!exerciseInBankPhase(exercise,block.phase)||!matchesSlotFamily(exercise,slot))return false;
+  if(!exerciseInBankPhase(exercise,block.phase))return false;
   if(isHypertrophyWork(block)&&exercise.pattern!==slot.pattern)return false;
   if(!eligible(exercise,block,{...slot,pattern:exercise.pattern},filters))return false;
   if(scope==='block')return true;
@@ -108,7 +107,7 @@ export function strengthBasic(exercise){
   return ['rodilla','cadera','empuje','tiron'].includes(exercise.pattern)&&!['extension','extensioncadera','apertura','escapular','aperturaposterior','facepull'].includes(exercise.family)&&exercise.id!=='base-40';
 }
 export function generate(blocks,database,filters,{blockId=null,blockIds=null,slotId=null,phase=null,avoidIds=[],rng=Math.random,scope=null}={}) {
-  const result=structuredClone(blocks),occupied=new Set(),tasks=[],errors=[],records=new Map(database.map(e=>[e.id,e]));
+  const result=withoutSlotFamilies(structuredClone(blocks)),occupied=new Set(),tasks=[],errors=[],records=new Map(database.map(e=>[e.id,e]));
   const familyUsed=new Map(),essentialUsed=new Map(),groupUsed=new Map(),groupGoals=new Map();
   const blockMovements=new Map(),blockPatterns=new Map();
   const movements=new Map(database.map(exercise=>[exercise.id,movementFamilies(exercise)]));
@@ -157,7 +156,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
       const family=rotationFamily(e);
       return {e,family,noise:rng(),recentExercise:recent.exercises.get(e.id),recentFamily:recent.families.get(family)};
     });
-    if(!t.options.length)return {error:`Sin alternativas para «${t.b.name} · ${t.s.pattern}». ${t.s.family?'Esta familia no tiene otra variante disponible; elige «todas las variantes» en el criterio del hueco o revisa los filtros.':'Añade ejercicios compatibles, amplía el material o revisa los filtros.'}`};
+    if(!t.options.length)return {error:`Sin alternativas para «${t.b.name} · ${t.s.pattern}». Añade ejercicios compatibles, amplía el material o revisa los filtros.`};
     t.advancedLevel=t.b.phase==='main'&&filters.level===3&&!isHypertrophyBlock(t.b)
       ? Math.max(...t.options.map(({e})=>e.level)):null;
   }
@@ -209,11 +208,12 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
       const levelOrder=preferComplexity?b.e.level-a.e.level:0;
       const salaOrder=preferSala?Number(isMachine(b.e))-Number(isMachine(a.e)):0;
       const repeatOrder=Number(a.recentExercise!==undefined)-Number(b.recentExercise!==undefined);
+      const recentOrder=a.recentExercise!==undefined&&b.recentExercise!==undefined?b.recentExercise-a.recentExercise:0;
       const crossOrder=filters.level===3&&['main','core','metabolic'].includes(t.b.phase)?Number(b.e.trainingStyle==='crosstraining')-Number(a.e.trainingStyle==='crosstraining'):0;
       const usedFamilyOrder=(familyUsed.get(a.family)||0)-(familyUsed.get(b.family)||0);
       const patternOrder=t.b.phase==='main'&&!isHypertrophyBlock(t.b)
         ? (blockPatterns.get(key(t.b,a.e.pattern))||0)-(blockPatterns.get(key(t.b,b.e.pattern))||0):0;
-      return salaOrder||patternOrder||levelOrder||crossOrder||usedFamilyOrder||repeatOrder||score(a)-score(b);
+      return salaOrder||patternOrder||levelOrder||usedFamilyOrder||repeatOrder||recentOrder||crossOrder||score(a)-score(b);
     });
     for(const {e} of options) {
       occupied.add(e.id);track(e,t.b,1);t.s.exerciseId=e.id;t.s.pattern=e.pattern;

@@ -55,7 +55,7 @@ export function applyHypertrophyEmphasis(blocks,emphasis){
     ...block,
     slots:block.slots.map((slot,index)=>{
       const pattern=patterns[index];
-      if(slot.locked||slot.family||!pattern||pattern===slot.pattern)return slot;
+      if(slot.locked||!pattern||pattern===slot.pattern)return slot;
       return {...slot,pattern,exerciseId:null};
     })
   });

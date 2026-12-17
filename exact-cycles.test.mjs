@@ -59,10 +59,10 @@ test('five-block legacy drafts restore Full body before Core and preserve exerci
  const six=plan('visual');six.programmingVersion=5;six.blocks.reverse();
  assert.deepEqual(upgradeState(six).blocks.map(b=>b.id),six.blocks.map(b=>b.id));
 });
-test('repeated generation varies cycles, honors filters, uses advanced crosstraining, and stays exact',()=>{
+test('repeated generation varies cycles and exercises, honors advanced filters, and stays exact',()=>{
  const rng=seeded();
  for(const type of ['weekly','visual']){
-  const current=plan(type),cycles=new Map();
+  const current=plan(type),cycles=new Map(),coverage=new Map();
   for(let iteration=0;iteration<30;iteration++){
    const generated=generate(current.blocks,current.database,current.filters,{rng});
    assert.ok(generated.blocks,generated.error);
@@ -76,12 +76,16 @@ test('repeated generation varies cycles, honors filters, uses advanced crosstrai
     if(['main','core','metabolic'].includes(block.phase)){
      const exercises=block.slots.map(s=>current.database.find(e=>e.id===s.exerciseId));
      assert.ok(exercises.every(e=>e.level===3));
-     assert.ok(exercises.some(e=>e.trainingStyle==='crosstraining'));
+     if(!coverage.has(block.phase))coverage.set(block.phase,{ids:new Set(),cross:false,slots:block.slots.length});
+     const reached=coverage.get(block.phase);
+     exercises.forEach(exercise=>reached.ids.add(exercise.id));
+     reached.cross ||= exercises.some(e=>e.trainingStyle==='crosstraining');
      if(block.phase==='metabolic')assert.equal(new Set(exercises.map(rotationFamily)).size,exercises.length);
     }
    }
   }
   for(const [phase,values] of cycles)assert.ok(values.size>=4,`${phase}: ${[...values]}`);
+  for(const [phase,reached] of coverage){assert.ok(reached.cross,`${phase}: crosstraining remains in the rotation`);assert.ok(reached.ids.size>reached.slots,`${phase}: alternatives rotate`);}
  }
 });
 test('fixed ON/OFF survives global generation and a chosen Wiemspro program keeps its cycle',()=>{

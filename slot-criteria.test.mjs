@@ -1,109 +1,105 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SEED,PATTERNS,PHASES,EQUIPMENT,DEFAULT_EQUIPMENT,makeTemplate,CATALOG_VERSION} from './data.js';
-import {criterionValue,parseCriterion,withSlotCriterion,slotCriteria,matchesSlotFamily} from './slot-criteria.js';
-import {generate,eligible,alternativeEligible,validateSession,validateBackup,solveTiming} from './engine.js';
+import {generate,eligible,alternativeEligible,validateSession,solveTiming} from './engine.js';
 import {manualCandidates,upgradeState} from './state.js';
-import {applyEmphasis} from './profiles.js';
-import {changePhase} from './builder.js';
-import {adaptBeginner} from './beginner.js';
+import {withoutSlotFamilies,movementFamilies} from './exercise-rotation.js';
 import {PROGRAMMING_VERSION} from './metabolic.js';
 
 const filters={level:3,equipment:[...DEFAULT_EQUIPMENT],noFloor:false,noOverhead:true,noTravel:true,avoidLast:false,variation:'zone'};
 const random=seed=>()=>((seed=seed*16807%2147483647)-1)/2147483646;
 const records=new Map(SEED.map(e=>[e.id,e]));
-function plan(){
- const result=generate(makeTemplate('weekly'),SEED,filters,{rng:random(71205)});
+function plan(template='weekly'){
+ const result=generate(makeTemplate(template),SEED,filters,{rng:random(71205)});
  assert.ok(result.blocks,result.error);return result.blocks;
 }
-function groups(block,slot,settings=filters){
- return slotCriteria(block,slot,SEED,e=>eligible(e,block,{pattern:e.pattern},settings));
-}
-function refined(blocks){
- const block=blocks.find(b=>b.phase==='main'),slot=block.slots.find(s=>s.pattern==='rodilla');
- const value=criterionValue({pattern:'rodilla',family:'zancada'});
- Object.assign(slot,withSlotCriterion(slot,value));
- return {block,slot,value};
+function oneSlot(pattern,id){
+ const block=makeTemplate('weekly')[1];
+ block.slots=[{...block.slots[0],pattern,exerciseId:id,locked:false}];
+ return block;
 }
 
-test('specific slot criteria expose the actual compatible families and accurate exercise counts',()=>{
- const block=makeTemplate('weekly')[1],slot=block.slots[0],choices=groups(block,slot);
- const specific=choices.flatMap(group=>group.options.filter(option=>option.family));
- assert.ok(specific.length>=90);
- for(const option of specific){
-  const criterion=parseCriterion(option.value);
-  assert.equal(option.count,SEED.filter(e=>eligible(e,block,criterion,filters)).length);
-  assert.ok(option.count>0);
+test('one-click changes visit every compatible advanced exercise before repeating',()=>{
+ let block=oneSlot('empuje','cross-push-tap');const rng=random(84201);
+ const count=SEED.filter(e=>e.level===3&&eligible(e,block,block.slots[0],filters)).length;
+ assert.ok(count>=6);
+ const sequence=[block.slots[0].exerciseId];
+ for(let n=0;n<count*2-1;n++){
+  const before=structuredClone(block),old=block.slots[0].exerciseId;
+  const result=generate([block],SEED,filters,{slotId:block.slots[0].id,rng});
+  assert.ok(result.blocks,result.error);assert.deepEqual(block,before);
+  block=result.blocks[0];assert.notEqual(block.slots[0].exerciseId,old);
+  assert.equal(records.get(block.slots[0].exerciseId).level,3);
+  sequence.push(block.slots[0].exerciseId);
  }
- for(const family of ['bulgara','hipthrust','pressinclinado','remo','crossclean','crosscarry'])assert.ok(specific.some(option=>option.family===family),family);
- for(const group of choices)assert.equal(group.count,group.options.filter(option=>option.family).reduce((sum,option)=>sum+option.count,0));
+ assert.equal(new Set(sequence.slice(0,count)).size,count);
+ assert.deepEqual(sequence.slice(count),sequence.slice(0,count));
 });
-test('filters exclude unavailable choices and retain an unavailable saved criterion visibly',()=>{
- const block=makeTemplate('weekly')[1];
- const slot={...block.slots[0],pattern:'empuje',family:'vertical'};
- const choices=groups(block,slot,{...filters,level:1,noFloor:true,equipment:[]});
- const saved=choices.flatMap(group=>group.options).find(option=>option.value===criterionValue(slot));
- assert.equal(saved.count,0);
- assert.ok(!choices.flatMap(group=>group.options).some(option=>option.family==='hipthrust'));
- assert.equal(slot.family,'vertical');
+test('the direct change is freed from a family picked in the previous menu',()=>{
+ const block=oneSlot('rodilla','cross-box-lateral');
+ block.slots[0].family='crossstep';block.slots[0].locked=true;
+ const before=structuredClone(block),current=records.get(block.slots[0].exerciseId);
+ assert.equal(SEED.filter(e=>e.family===current.family&&eligible(e,block,block.slots[0],filters)).length,1);
+ const result=generate([block],SEED,filters,{slotId:block.slots[0].id,rng:random(991)});
+ assert.ok(result.blocks,result.error);
+ const slot=result.blocks[0].slots[0];
+ assert.notEqual(slot.exerciseId,current.id);assert.notEqual(records.get(slot.exerciseId).family,current.family);
+ assert.equal(slot.locked,true);assert.ok(!Object.hasOwn(slot,'family'));
+ assert.deepEqual(block,before);
 });
-test('specific criteria round-trip custom families and generic patterns release the refinement',()=>{
- const original={id:'custom',pattern:'rodilla',exerciseId:'old',locked:true,family:'sentadilla'};
- const custom={pattern:'empuje',family:'press: tempo / 50%'};
- assert.deepEqual(parseCriterion(criterionValue(custom)),custom);
- const specific=withSlotCriterion(original,criterionValue(custom));
- assert.equal(specific.family,custom.family);assert.equal(specific.exerciseId,null);assert.equal(specific.locked,false);
- const generic=withSlotCriterion(specific,'empuje');assert.ok(!Object.hasOwn(generic,'family'));
- assert.equal(original.exerciseId,'old');
- for(const bad of ['family:unknown:test','family:empuje:','family:empuje:%ZZ','unknown'])assert.equal(parseCriterion(bad),null);
- assert.ok(matchesSlotFamily({pattern:'empuje',family:'press'},generic));
- assert.ok(!matchesSlotFamily({pattern:'empuje',family:'press'},specific));
-});
-test('individual, block and session generation preserve a selected family under every variation scope',()=>{
- for(const variation of ['zone','pattern','block'])for(const scope of ['slot','block','session']){
-  let blocks=plan();let {block,slot}=refined(blocks);const rng=random(84721),settings={...filters,variation};
-  const total=solveTiming(block).total;
-  for(let n=0;n<6;n++){
-   const before=structuredClone(blocks),options=scope==='slot'?{slotId:slot.id}:scope==='block'?{blockId:block.id}:{};
-   const result=generate(blocks,SEED,settings,{...options,rng});assert.ok(result.blocks,result.error);
-   assert.deepEqual(blocks,before);blocks=result.blocks;block=blocks.find(b=>b.phase==='main');slot=block.slots.find(s=>s.family==='zancada');
-   assert.equal(slot.pattern,'rodilla');assert.equal(records.get(slot.exerciseId).family,'zancada');
-   assert.deepEqual(validateSession(blocks,SEED,settings),[]);
-   assert.equal(solveTiming(block).total,total);
+test('block generation directly renews unlocked exercises while keeping pins, filters and movement variety',()=>{
+ for(const template of ['weekly','visual']){
+  let blocks=plan(template);let main=blocks.find(b=>b.phase==='main');
+  main.slots[0].locked=true;const pin=main.slots[0].exerciseId;
+  const rng=random(51913);
+  for(let n=0;n<12;n++){
+   const old=new Map(main.slots.map(s=>[s.id,s.exerciseId]));
+   const timing=solveTiming(main),outside=blocks.filter(b=>b.id!==main.id).map(b=>b.slots.map(s=>s.exerciseId));
+   const result=generate(blocks,SEED,filters,{blockId:main.id,rng});assert.ok(result.blocks,result.error);
+   blocks=result.blocks;main=blocks.find(b=>b.phase==='main');
+   assert.equal(main.slots[0].exerciseId,pin);
+   for(const slot of main.slots.filter(s=>!s.locked))assert.notEqual(slot.exerciseId,old.get(slot.id));
+   const seen=new Set();for(const slot of main.slots)for(const family of movementFamilies(records.get(slot.exerciseId))){assert.ok(!seen.has(family));seen.add(family);}
+   assert.deepEqual(validateSession(blocks,SEED,filters),[]);
+   assert.deepEqual(solveTiming(main),timing);
+   assert.deepEqual(blocks.filter(b=>b.id!==main.id).map(b=>b.slots.map(s=>s.exerciseId)),outside);
   }
  }
 });
-test('manual selection can browse the chosen family and explicitly explore other families',()=>{
- const blocks=plan(),{block,slot}=refined(blocks);
- const chosen=manualCandidates(blocks,SEED,filters,{blockId:block.id,slotId:slot.id,pattern:slot.pattern,family:slot.family});
- assert.ok(chosen.length>1);assert.ok(chosen.every(e=>e.family===slot.family));
- const broad=manualCandidates(blocks,SEED,filters,{blockId:block.id,slotId:slot.id,pattern:'all'});
- assert.ok(broad.length>chosen.length);assert.ok(broad.some(e=>e.family!==slot.family));
- const other=SEED.find(e=>e.pattern==='cadera'&&e.family==='bisagra');
- assert.ok(!alternativeEligible(other,block,slot,filters,'block'));
-});
-test('saved, draft and restored sessions retain families while malformed refinements are rejected',()=>{
- const blocks=plan();refined(blocks);
- const current={schema:1,catalogVersion:CATALOG_VERSION,programmingVersion:PROGRAMMING_VERSION,profile:'sin-definir',emphasis:'equilibrado',title:'Criterios',notes:'',template:'weekly',blocks,database:structuredClone(SEED),filters:structuredClone(filters),saved:[]};
- current.saved=[{id:'saved',title:'Criterios',date:'2026-12-17T13:00:00Z',profile:'sin-definir',emphasis:'equilibrado',template:'weekly',blocks:structuredClone(blocks),filters:structuredClone(filters),exercises:[]}];
- current.drafts={metabolic:{...structuredClone(current),saved:undefined}};
- const restored=upgradeState(JSON.parse(JSON.stringify(current)));
- for(const plan of [restored,restored.saved[0],restored.drafts.metabolic])assert.equal(plan.blocks[1].slots.find(s=>s.family)?.family,'zancada');
- for(const family of [4,{},'', ' '.repeat(2),'x'.repeat(101)]){
-  const bad=structuredClone(current);bad.blocks[1].slots[0].family=family;
-  assert.throws(()=>validateBackup(bad,PATTERNS,PHASES,EQUIPMENT));
+test('automatic exercise, block and session generation release legacy menu restrictions',()=>{
+ for(const mode of ['slot','block','session']){
+  const blocks=plan(),main=blocks.find(b=>b.phase==='main');
+  for(const block of blocks)for(const slot of block.slots)slot.family=records.get(slot.exerciseId).family;
+  const input=structuredClone(blocks),options=mode==='slot'?{slotId:main.slots[0].id}:mode==='block'?{blockId:main.id}:{};
+  const result=generate(blocks,SEED,filters,{...options,rng:random(6441)});
+  assert.ok(result.blocks,result.error);assert.deepEqual(blocks,input);
+  assert.ok(result.blocks.every(b=>b.slots.every(s=>!Object.hasOwn(s,'family'))));
+  assert.deepEqual(validateSession(result.blocks,SEED,filters),[]);
  }
- const legacy=structuredClone(current);for(const block of legacy.blocks)for(const slot of block.slots)delete slot.family;
- assert.doesNotThrow(()=>validateBackup(legacy,PATTERNS,PHASES,EQUIPMENT));
 });
-test('explicit refinements survive emphasis, and changing phase or entering beginner releases incompatible ones',()=>{
- const blocks=plan(),{block,slot}=refined(blocks);
- const emphasized=applyEmphasis(blocks,'torso');
- assert.equal(emphasized.find(b=>b.id===block.id).slots.find(s=>s.id===slot.id).family,'zancada');
- const changed=changePhase(block,'core');assert.ok(changed.slots.every(s=>!s.family));
- const advanced=structuredClone(blocks),target=advanced.find(b=>b.phase==='main').slots[0];
- Object.assign(target,withSlotCriterion(target,criterionValue({pattern:'rodilla',family:'bulgara'})));
- const beginner=adaptBeginner(advanced,SEED,filters);
- assert.ok(beginner.blocks,beginner.error);assert.deepEqual(validateSession(beginner.blocks,SEED,beginner.filters),[]);
- assert.ok(!beginner.blocks.flatMap(b=>b.slots).some(s=>s.family==='bulgara'));
+test('restoring legacy refinements preserves every planned exercise, time and lock',()=>{
+ const blocks=plan();
+ for(const block of blocks)for(const slot of block.slots)slot.family=records.get(slot.exerciseId).family;
+ blocks[1].slots[0].locked=true;
+ const current={schema:1,catalogVersion:CATALOG_VERSION,programmingVersion:PROGRAMMING_VERSION,profile:'sin-definir',emphasis:'equilibrado',title:'Cambio directo',notes:'',template:'weekly',blocks,database:structuredClone(SEED),filters:structuredClone(filters),saved:[]};
+ current.saved=[{id:'saved',title:'Cambio directo',date:'2026-12-17T13:00:00Z',profile:'sin-definir',emphasis:'equilibrado',template:'weekly',blocks:structuredClone(blocks),filters:structuredClone(filters),exercises:[]}];
+ current.drafts={metabolic:{...structuredClone(current),saved:undefined}};
+ const before=structuredClone(current),restored=upgradeState(JSON.parse(JSON.stringify(current)));
+ for(const plan of [restored,restored.saved[0],restored.drafts.metabolic])assert.deepEqual(plan.blocks,withoutSlotFamilies(blocks));
+ assert.deepEqual(restored.database,before.database);assert.deepEqual(current,before);
+ assert.deepEqual(validateSession(restored.blocks,restored.database,restored.filters),[]);
+});
+test('the optional bank chooser keeps its family search without constraining automatic proposals',()=>{
+ const blocks=plan(),main=blocks.find(b=>b.phase==='main'),slot=main.slots[0];
+ slot.family='old-menu-selection';
+ const candidates=manualCandidates(blocks,SEED,filters,{blockId:main.id,slotId:slot.id,pattern:'all',family:'zancada'});
+ assert.ok(candidates.length>1);assert.ok(candidates.every(e=>e.family==='zancada'));
+ const other=SEED.find(e=>e.pattern===slot.pattern&&e.family!==slot.family&&eligible(e,main,slot,filters));
+ assert.ok(alternativeEligible(other,main,slot,filters,'pattern'));
+});
+test('an exhausted bank preserves the session and reports the missing alternatives directly',()=>{
+ const block=oneSlot('rodilla','cross-box-lateral'),before=structuredClone(block);
+ const result=generate([block],[records.get('cross-box-lateral')],filters,{slotId:block.slots[0].id,rng:random(1)});
+ assert.match(result.error,/Sin alternativas/);assert.doesNotMatch(result.error,/todas las variantes/);
+ assert.deepEqual(block,before);
 });

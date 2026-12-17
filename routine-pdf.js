@@ -1,13 +1,13 @@
 import {exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=ciclos-exactos';
-import {formatTime,solveTiming} from './engine.js?v=criterios-ampliados';
+import {formatTime,solveTiming} from './engine.js?v=cambio-directo';
 import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=ciclos-exactos';
 import {stimulationForBlock,formatRamp} from './stimulation.js?v=ciclos-exactos';
-import {metabolicWorkSummary} from './session-variation.js?v=criterios-ampliados';
-import {EMPHASES,PROFILES} from './profiles.js?v=criterios-ampliados';
+import {metabolicWorkSummary} from './session-variation.js?v=cambio-directo';
+import {EMPHASES,PROFILES} from './profiles.js?v=cambio-directo';
 import {
   HYPERTROPHY_GROUPS,hypertrophyMuscleProposal,hypertrophyStimulation,
   isHypertrophyPlan,isHypertrophyWork
-} from './hypertrophy.js?v=criterios-ampliados';
+} from './hypertrophy.js?v=cambio-directo';
 
 const range=([min,max])=>min===max?String(min):`${min}-${max}`;
 const join=parts=>parts.filter(Boolean).join('  ·  ');

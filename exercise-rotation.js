@@ -81,3 +81,9 @@ export function exerciseRecency(block,records){
   }
   return {exercises,families};
 }
+
+// Family refinements from the former selector must not restrict automatic changes.
+// Exercise records keep their own families for classification and rotation.
+export function withoutSlotFamilies(blocks){
+  return blocks.map(block=>({...block,slots:block.slots.map(({family,...slot})=>slot)}));
+}

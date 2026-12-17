@@ -1,15 +1,17 @@
+import {withoutSlotFamilies} from './exercise-rotation.js?v=cambio-directo';
 import {CATALOG_VERSION,SEED,PATTERNS,PHASES,EQUIPMENT,PATTERN_GROUP,FAMILY_LABELS} from './data.js?v=ciclos-exactos';
-import {PROFILES,EMPHASES} from './profiles.js?v=criterios-ampliados';
-import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=criterios-ampliados';
+import {PROFILES,EMPHASES} from './profiles.js?v=cambio-directo';
+import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=cambio-directo';
 import {migrateProgramming,PHASE_ORDER_VERSION,PROGRAMMING_VERSION} from './metabolic.js?v=ciclos-exactos';
 import {upgradeNoviceBlocks} from './novice-presets.js?v=ciclos-exactos';
 import {recommendedOrder} from './builder.js?v=criterios-ampliados';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
-import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=criterios-ampliados';
+import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=cambio-directo';
 export {CATALOG_VERSION};
 export function upgradeState(input){
   validateBackup(input,PATTERNS,PHASES,EQUIPMENT);
   const data=structuredClone(input),oldVersion=Number.isInteger(data.catalogVersion)?data.catalogVersion:1;
+  for(const plan of [data,...data.saved,...Object.values(data.drafts||{})])plan.blocks=withoutSlotFamilies(plan.blocks);
   const names=new Set(data.database.map(e=>e.name.trim().toLocaleLowerCase('es'))),ids=new Set(data.database.map(e=>e.id));
   for(const e of SEED)if(data.database.length<3000&&e.catalogVersion>oldVersion&&!ids.has(e.id)&&!names.has(e.name.trim().toLocaleLowerCase('es'))){data.database.push(structuredClone(e));ids.add(e.id);names.add(e.name.trim().toLocaleLowerCase('es'));}
   data.catalogVersion=Math.max(oldVersion,CATALOG_VERSION);

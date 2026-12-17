@@ -1,7 +1,6 @@
-import {PATTERNS,FAMILY_LABELS,exerciseInBankPhase} from './data.js?v=ciclos-exactos';
+import {FAMILY_LABELS} from './data.js?v=ciclos-exactos';
 
-// A specific criterion refines an existing pattern. Catalog records and older
-// sessions keep their stable pattern IDs; user-created exercise families work too.
+// Human-readable family labels for the optional exercise-bank chooser.
 const LABELS={
  press:'Press de pecho · horizontal',remo:'Remo · tirón horizontal',jalon:'Jalón · tirón vertical',
  lateral:'Trabajo lateral',apertura:'Aperturas',
@@ -52,49 +51,3 @@ const LABELS={
  respiracionpie:'Respiración de pie',respiracionsentada:'Respiración sentada',respiracionsuelo:'Respiración tumbado'
 };
 export const familyLabel=family=>LABELS[family]||FAMILY_LABELS[family]||family;
-export const criterionValue=slot=>slot.family
- ? `family:${slot.pattern}:${encodeURIComponent(slot.family)}`:slot.pattern;
-export function parseCriterion(value){
- if(Object.hasOwn(PATTERNS,value))return {pattern:value};
- if(typeof value!=='string'||!value.startsWith('family:'))return null;
- const [,pattern,...parts]=value.split(':');
- if(!Object.hasOwn(PATTERNS,pattern)||!parts.length)return null;
- try{
-  const family=decodeURIComponent(parts.join(':'));
-  return family.trim()&&family.length<=100?{pattern,family}:null;
- }catch{return null;}
-}
-export function matchesSlotFamily(exercise,slot){
- return !slot.family||exercise.pattern===slot.pattern&&exercise.family===slot.family;
-}
-export function withSlotCriterion(slot,value){
- const criterion=parseCriterion(value);
- if(!criterion)return null;
- const result={...slot,...criterion,exerciseId:null,locked:false};
- if(!criterion.family)delete result.family;
- return result;
-}
-export const slotCriterionLabel=slot=>slot.family
- ? `${PATTERNS[slot.pattern]} · ${familyLabel(slot.family)}`:PATTERNS[slot.pattern];
-
-export function slotCriteria(block,slot,database,canChoose){
- const families=new Map(),counts=new Map();
- for(const exercise of database){
-  if(!exercise.enabled||!exerciseInBankPhase(exercise,block.phase)||!Object.hasOwn(PATTERNS,exercise.pattern))continue;
-  if(!canChoose(exercise))continue;
-  const key=criterionValue({pattern:exercise.pattern,family:exercise.family});
-  families.set(key,{value:key,pattern:exercise.pattern,family:exercise.family,label:familyLabel(exercise.family)});
-  counts.set(key,(counts.get(key)||0)+1);
- }
- // An unavailable saved criterion stays visible; changing filters never clears it.
- if(slot.family&&!families.has(criterionValue(slot))){
-  families.set(criterionValue(slot),{value:criterionValue(slot),pattern:slot.pattern,family:slot.family,label:familyLabel(slot.family)});
- }
- return Object.entries(PATTERNS).map(([pattern,label])=>{
-  const specifics=[...families.values()].filter(item=>item.pattern===pattern)
-   .map(item=>({...item,count:counts.get(item.value)||0}))
-   .sort((a,b)=>a.label.localeCompare(b.label,'es'));
-  const count=specifics.reduce((sum,item)=>sum+item.count,0);
-  return {pattern,label,count,options:[{value:pattern,label:`${label} · todas las variantes`,count},...specifics]};
- }).filter(group=>group.count||group.pattern===slot.pattern);
-}
