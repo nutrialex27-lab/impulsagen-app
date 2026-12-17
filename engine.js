@@ -4,7 +4,7 @@ import {NOVICE_TIMINGS} from './novice-presets.js?v=ciclos-exactos';
 import {validStimulation} from './stimulation.js?v=ciclos-exactos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
-import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily} from './exercise-rotation.js?v=ciclos-exactos';
+import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies} from './exercise-rotation.js?v=movimientos-distintos';
 import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=ciclos-exactos';
 export const VARIATION_MODES={zone:'Misma zona · más variedad',pattern:'Mismo patrón · más específico',block:'Todo el bloque · recomponer'};
 export function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
@@ -109,6 +109,8 @@ export function strengthBasic(exercise){
 export function generate(blocks,database,filters,{blockId=null,blockIds=null,slotId=null,phase=null,avoidIds=[],rng=Math.random,scope=null}={}) {
   const result=structuredClone(blocks),occupied=new Set(),tasks=[],errors=[],records=new Map(database.map(e=>[e.id,e]));
   const familyUsed=new Map(),essentialUsed=new Map(),groupUsed=new Map(),groupGoals=new Map();
+  const blockMovements=new Map(),blockPatterns=new Map();
+  const movements=new Map(database.map(exercise=>[exercise.id,movementFamilies(exercise)]));
   const essentials=new Set(['rodilla','cadera','empuje','tiron']);
   // An explicit strength edit may exchange a squat for a hinge, or push for pull.
   // It never changes other blocks just to keep the previous movement pattern.
@@ -116,7 +118,13 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
   const required=new Set(explicitStrength?[]:blocks.filter(b=>['strength','main'].includes(b.phase)).flatMap(b=>b.slots.map(s=>s.pattern)).filter(p=>essentials.has(p)));
   const key=(b,group)=>`${b.id}:${group}`;
   const increment=(map,k,n)=>map.set(k,(map.get(k)||0)+n);
-  const track=(e,b,n)=>{increment(familyUsed,rotationFamily(e),n);increment(groupUsed,key(b,PATTERN_GROUP[e.pattern]),n);if(['strength','main'].includes(b.phase))increment(essentialUsed,e.pattern,n);};
+  const track=(e,b,n)=>{
+    increment(familyUsed,rotationFamily(e),n);
+    increment(groupUsed,key(b,PATTERN_GROUP[e.pattern]),n);
+    increment(blockPatterns,key(b,e.pattern),n);
+    for(const family of movements.get(e.id))increment(blockMovements,key(b,family),n);
+    if(['strength','main'].includes(b.phase))increment(essentialUsed,e.pattern,n);
+  };
   for(const b of result)for(const s of b.slots) {
     const e=records.get(s.exerciseId);
     const compatible=e&&eligible(e,b,s,filters);
@@ -149,17 +157,41 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
       return {e,family,noise:rng(),recentExercise:recent.exercises.get(e.id),recentFamily:recent.families.get(family)};
     });
     if(!t.options.length)return {error:`Sin alternativas para «${t.b.name} · ${t.s.pattern}». Añade ejercicios compatibles, amplía el material o revisa los filtros.`};
+    t.advancedLevel=t.b.phase==='main'&&filters.level===3&&!isHypertrophyBlock(t.b)
+      ? Math.max(...t.options.map(({e})=>e.level)):null;
   }
-  tasks.sort((a,b)=>a.options.length-b.options.length);
+  // Solve the shared-movement constraints before unrelated warm-up/core choices.
+  tasks.sort((a,b)=>Number(b.b.phase==='main')-Number(a.b.phase==='main')||a.options.length-b.options.length);
   let steps=0;
-  const canUse=(t,e)=>!occupied.has(e.id)&&(!t.keepGroup||(groupUsed.get(key(t.b,PATTERN_GROUP[e.pattern]))||0)<(groupGoals.get(key(t.b,PATTERN_GROUP[e.pattern]))||0));
+  const canUse=(t,e)=>!occupied.has(e.id)
+    &&(!t.keepGroup||(groupUsed.get(key(t.b,PATTERN_GROUP[e.pattern]))||0)<(groupGoals.get(key(t.b,PATTERN_GROUP[e.pattern]))||0))
+    &&(t.b.phase!=='main'||isHypertrophyBlock(t.b)||movements.get(e.id).every(family=>!(blockMovements.get(key(t.b,family))>0)));
   const missing=()=>[...required].filter(p=>!(essentialUsed.get(p)>0));
   const recentWeight=index=>index===undefined?0:(RECENT_EXERCISE_LIMIT-index)/RECENT_EXERCISE_LIMIT;
-  function search(index) {
+  function search(index,advancedOnly) {
     if(index===tasks.length)return !missing().length;
     if(++steps>100000)return false;
-    // No explorar una rama que ya no puede conservar los patrones básicos presentes.
-    if(missing().some(p=>!tasks.slice(index).some(t=>['strength','main'].includes(t.b.phase)&&t.options.some(({e})=>e.pattern===p&&canUse(t,e)))))return false;
+    const available=(t,e)=>canUse(t,e)&&(!advancedOnly||t.advancedLevel===null||e.level===t.advancedLevel);
+    const remaining=tasks.slice(index);
+    // A valid main block needs a different movement family for every open slot.
+    // Matching detects restricted pools before exploring equivalent variants.
+    const main=remaining.filter(t=>t.b.phase==='main'&&!isHypertrophyBlock(t.b));
+    const choices=main.map(t=>[...new Set(t.options.filter(({e})=>available(t,e)).map(({e})=>key(t.b,rotationFamily(e))))]);
+    for(const [group,goal] of groupGoals){
+      const needed=goal-(groupUsed.get(group)||0);
+      if(needed<=0||!main.some(t=>t.keepGroup&&group.startsWith(`${t.b.id}:`)))continue;
+      const families=new Set(main.flatMap(t=>t.options.filter(({e})=>available(t,e)&&key(t.b,PATTERN_GROUP[e.pattern])===group).map(({e})=>rotationFamily(e))));
+      if(families.size<needed)return false;
+    }
+    const owners=new Map();
+    const match=(index,seen)=>choices[index].some(family=>{
+      if(seen.has(family))return false;
+      seen.add(family);
+      if(owners.has(family)&&!match(owners.get(family),seen))return false;
+      owners.set(family,index);return true;
+    });
+    if(choices.some((_,index)=>!match(index,new Set())))return false;
+    if(missing().some(p=>!remaining.some(t=>['strength','main'].includes(t.b.phase)&&t.options.some(({e})=>e.pattern===p&&available(t,e)))))return false;
     const t=tasks[index];
     const supported=exercise=>exercise.position==='sentado'||/apoyo|pared|banco/.test(exercise.name.toLocaleLowerCase('es'));
     const score=({e,family,noise,recentExercise,recentFamily})=>{
@@ -172,22 +204,28 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
     const preferComplexity=t.b.phase==='metabolic'||filters.level===3&&!filters.beginner&&['main','strength','core'].includes(t.b.phase);
     const preferSala=isHypertrophyBlock(t.b)&&filters.equipment.includes('sala');
     const isMachine=exercise=>exercise.equipment.some(key=>GYM_EQUIPMENT.includes(key));
-    const options=t.options.filter(({e})=>canUse(t,e)).sort((a,b)=>{
+    const options=t.options.filter(({e})=>available(t,e)).sort((a,b)=>{
       const levelOrder=preferComplexity?b.e.level-a.e.level:0;
       const salaOrder=preferSala?Number(isMachine(b.e))-Number(isMachine(a.e)):0;
       const repeatOrder=Number(a.recentExercise!==undefined)-Number(b.recentExercise!==undefined);
       const crossOrder=filters.level===3&&['main','core','metabolic'].includes(t.b.phase)?Number(b.e.trainingStyle==='crosstraining')-Number(a.e.trainingStyle==='crosstraining'):0;
       const usedFamilyOrder=(familyUsed.get(a.family)||0)-(familyUsed.get(b.family)||0);
-      return salaOrder||levelOrder||crossOrder||usedFamilyOrder||repeatOrder||score(a)-score(b);
+      const patternOrder=t.b.phase==='main'&&!isHypertrophyBlock(t.b)
+        ? (blockPatterns.get(key(t.b,a.e.pattern))||0)-(blockPatterns.get(key(t.b,b.e.pattern))||0):0;
+      return salaOrder||patternOrder||levelOrder||crossOrder||usedFamilyOrder||repeatOrder||score(a)-score(b);
     });
     for(const {e} of options) {
       occupied.add(e.id);track(e,t.b,1);t.s.exerciseId=e.id;t.s.pattern=e.pattern;
-      if(search(index+1))return true;
+      if(search(index+1,advancedOnly))return true;
       occupied.delete(e.id);track(e,t.b,-1);t.s.pattern=t.originalPattern;
     }
     return false;
   }
-  if(!search(0))return {error:'No hay suficientes alternativas para conservar el reparto y los patrones básicos con estos filtros. Revisa el material o los criterios; tu sesión se conserva.'};
+  // Resolve advanced compounds together, including their shared movements.
+  const hasAdvanced=tasks.some(task=>task.advancedLevel!==null);
+  let solved=search(0,hasAdvanced);
+  if(!solved&&hasAdvanced){steps=0;solved=search(0,false);}
+  if(!solved)return {error:'No hay suficientes alternativas para combinar movimientos distintos con estos filtros. Revisa el material o los criterios; tu sesión se conserva.'};
   for(const {b,previousId} of tasks)rememberExercise(b,previousId);
   return {blocks:result};
 }

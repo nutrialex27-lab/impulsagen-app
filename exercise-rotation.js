@@ -19,12 +19,49 @@ const MOVEMENT_FAMILIES={
   flexiontronco:[[/^crunch/,'crunch']]
 };
 
-export function rotationFamily(exercise){
+// Compounds keep every recognizable movement so a push-up plus row also
+// conflicts with a second row. Classification also covers older saved records.
+const SHARED_MOVEMENTS=[
+  ['sentadilla',/sentadilla|squat|goblet|thruster|wall.?ball/],
+  ['zancada',/zancada|lunge|bulgara|split.?squat/],
+  ['step',/step|cajon|escalon/],
+  ['bisagra',/peso.?muerto|rumano|bisagra|deadlift|good.?morning/],
+  ['swing',/swing/],
+  ['cargada',/cargada (?:alterna|de|con|al|y)|\bclean\b|man.?maker/],
+  ['remo',/remo|\brow\b|renegad/],
+  ['jalon',/jalon|pulldown|dominada|pull.?up/],
+  ['pressvertical',/thruster|push.?press|press.*(?:hombro|vertical|militar)|empuje.*sobre.*cabeza/],
+  ['presspecho',/press (?:de |del )?(?:pecho|banca)|bench.?press|floor.?press|chest.?press/],
+  ['transporte',/carry|caminata|farmer|paseo|marcha .*carg|marcha en rack|suitcase/],
+  ['burpee',/burpee|sprawl/],
+  ['boxeo',/boxeo|jab.?cross/],
+  ['comba',/comba|jump.?rope/],
+  ['skater',/skater/],
+  ['plancha',/plancha|plank|bear/],
+  ['escalador',/mountain.?climber|escalador/],
+  ['deadbug',/dead.?bug|deslizamiento.*talon/],
+  ['pallof',/pallof/],
+  ['puente',/puente|hip.?thrust|glute.?bridge/],
+  ['abduccion',/abduccion|monster.?walk|lateral.?walk/],
+  ['gemelo',/gemelo|elevacion.*talon|calf/]
+];
+
+export function movementFamilies(exercise){
+  const text=`${exercise.name||''} ${exercise.family||''}`
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const movements=SHARED_MOVEMENTS
+    .filter(([family,expression])=>expression.test(text)
+      &&!(family==='sentadilla'&&/bulgara|split.?squat/.test(text))
+      &&!(family==='step'&&!['rodilla','global','locomocion'].includes(exercise.pattern)))
+    .map(([family])=>family);
+  if(['empuje','global'].includes(exercise.pattern)&&/flexion|push.?up/.test(text))movements.push('flexion');
+  if(movements.length)return movements;
   const {pattern,family}=exercise;
-  if(exercise.trainingStyle==='crosstraining')return family;
   const match=MOVEMENT_FAMILIES[pattern]?.find(([form])=>form.test(family));
-  return `${pattern}:${match?.[1]??family}`;
+  return [`${pattern}:${match?.[1]??family}`];
 }
+
+export const rotationFamily=exercise=>movementFamilies(exercise)[0];
 
 export function rememberExercise(block,previousId){
   if(!previousId)return;
