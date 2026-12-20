@@ -1,12 +1,12 @@
-import {strengthExerciseSuitable,strengthExerciseRank} from './strength-criteria.js?v=fuerza-controlada';
-import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=ciclos-exactos';
-import {METABOLIC_TIMINGS} from './metabolic.js?v=fuerza-controlada';
-import {NOVICE_TIMINGS} from './novice-presets.js?v=ciclos-exactos';
+import {strengthExerciseSuitable,strengthExerciseRank,STRENGTH_PATTERNS,completeStrengthBasics} from './strength-criteria.js?v=cuatro-basicos';
+import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=cuatro-basicos';
+import {METABOLIC_TIMINGS} from './metabolic.js?v=cuatro-basicos';
+import {NOVICE_TIMINGS} from './novice-presets.js?v=cuatro-basicos';
 import {validStimulation} from './stimulation.js?v=ciclos-exactos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
 import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies,withoutSlotFamilies} from './exercise-rotation.js?v=cambio-directo';
-import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=fuerza-controlada';
+import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=cuatro-basicos';
 export const VARIATION_MODES={zone:'Misma zona · más variedad',pattern:'Mismo patrón · más específico',block:'Todo el bloque · recomponer'};
 export function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
 export function parseTime(value,{wholeMinutes=false}={}) {
@@ -107,12 +107,27 @@ export function alternativeEligible(exercise,block,slot,filters,scope='pattern')
 export const strengthBasic=strengthExerciseSuitable;
 export function generate(blocks,database,filters,{blockId=null,blockIds=null,slotId=null,phase=null,avoidIds=[],rng=Math.random,scope=null}={}) {
   const result=withoutSlotFamilies(structuredClone(blocks)),occupied=new Set(),tasks=[],errors=[],records=new Map(database.map(e=>[e.id,e]));
+  if(!slotId)for(const [index,block] of result.entries()){
+    if(block.phase!=='strength'||blockId&&block.id!==blockId||blockIds&&!blockIds.includes(block.id)||phase&&phase!=='strength')continue;
+    const prepared=completeStrengthBasics(block);
+    if(prepared.error)return prepared;
+    if(prepared.changed){
+      const completed=prepared.block;
+      if(filters.beginner&&completed.timingPolicy==='beginner'&&!completed.timingLocked&&completed.roundMode!=='manual'){
+        completed.preferredOn=NOVICE_TIMINGS.strength.on;completed.preferredOff=NOVICE_TIMINGS.strength.off;
+      }
+      const timing=solveTiming(completed);
+      if(timing.error)return {error:`${block.name}: ${timing.error} La sesión se conserva.`};
+      completed.targetSeconds=timing.total;completed.durationReference=timing.total;
+      result[index]=completed;
+    }
+  }
   const familyUsed=new Map(),essentialUsed=new Map(),groupUsed=new Map(),groupGoals=new Map();
   const blockMovements=new Map(),blockPatterns=new Map();
   const movements=new Map(database.map(exercise=>[exercise.id,movementFamilies(exercise)]));
   const essentials=new Set(['rodilla','cadera','empuje','tiron']);
-  // An explicit strength edit may exchange a squat for a hinge, or push for pull.
-  // It never changes other blocks just to keep the previous movement pattern.
+  // Strength keeps its four individual patterns, including direct replacements.
+  // A scoped edit never changes other blocks to preserve their old patterns.
   const explicitStrength=phase==='strength'||blocks.some(b=>b.phase==='strength'&&(blockId===b.id||b.slots.some(s=>s.id===slotId)));
   const required=new Set(explicitStrength?[]:blocks.filter(b=>['strength','main'].includes(b.phase)).flatMap(b=>b.slots.map(s=>s.pattern)).filter(p=>essentials.has(p)));
   const key=(b,group)=>`${b.id}:${group}`;
@@ -131,9 +146,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
     const inScope=(!blockId||b.id===blockId)&&(!blockIds||blockIds.includes(b.id))&&(!slotId||s.id===slotId)&&(!phase||b.phase===phase);
     const target=inScope&&(!s.locked||slotId===s.id)&&!stableStrength;
     let mode=scope||(b.variation&&b.variation!=='inherit'?b.variation:filters.variation)||'pattern';
-    // Within-zone strength changes keep a pushing/pulling slot specific, while
-    // a lower-body slot can explore knee, hip and unilateral families.
-    if(b.phase==='strength'&&mode==='zone'&&['empuje','tiron'].includes(s.pattern))mode='pattern';
+    if(b.phase==='strength'&&STRENGTH_PATTERNS.includes(s.pattern))mode='pattern';
     const keepGroup=mode==='block'&&(!slotId||b.phase==='strength');
     if(keepGroup)increment(groupGoals,key(b,PATTERN_GROUP[s.pattern]),1);
     if(target)tasks.push({b,s,mode,keepGroup,originalPattern:s.pattern,previousId:s.exerciseId});

@@ -3,9 +3,12 @@
 // volume and perceived intensity do not make this a first-contact protocol.
 // The WB-EMS consensus does not validate these percentages or long ON phases.
 // https://doi.org/10.3389/fphys.2023.1174103
-import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
+import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=cuatro-basicos';
 const BUDGET={activation:240,strength:180,main:360,core:120,metabolic:120,recovery:180};
 export const NOVICE_TIMINGS=Object.fromEntries(Object.entries(METABOLIC_TIMINGS).map(([phase,r])=>[phase,{...structuredClone(r),seconds:BUDGET[phase],...(phase==='recovery'?{on:BUDGET[phase]}:{})}]));
+// Four strength basics need a lower-volume cycle than the adapted 20/30 block.
+// One exposure per exercise closes a whole four-minute circuit.
+Object.assign(NOVICE_TIMINGS.strength,{on:15,off:45,seconds:240});
 // PIERNAS, ISQUIO, GLÚTEOS, LUMBAR, DORSAL, TRAPECIO, ABDOM., PECHO, BRAZO, EXTRA1.
 export const NOVICE_CHANNELS={
  activation:[20,20,22,12,18,14,20,18,16,0],

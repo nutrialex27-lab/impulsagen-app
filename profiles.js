@@ -1,4 +1,4 @@
-import {PATTERN_GROUP} from './data.js?v=ciclos-exactos';
+import {PATTERN_GROUP} from './data.js?v=cuatro-basicos';
 export const PROFILES={'sin-definir':'Sin especificar',hombre:'Hombre',mujer:'Mujer',principiante:'Principiantes'};
 export const EMPHASES={equilibrado:'Full body equilibrado',torso:'Torso',piernas:'Piernas y glúteos'};
 export function defaultEmphasis(profile){return profile==='hombre'?'torso':profile==='mujer'?'piernas':'equilibrado';}
@@ -7,7 +7,7 @@ export function applyEmphasis(blocks,emphasis){
   for(const b of result){
     if(!['strength','main'].includes(b.phase))continue;
     let patterns;
-    if(b.phase==='strength')patterns=emphasis==='torso'?['rodilla','tiron']:emphasis==='piernas'?['cadera','empuje']:['rodilla','empuje'];
+    if(b.phase==='strength')patterns=['rodilla','empuje','cadera','tiron'];
     else if(!hasStrength&&emphasis!=='equilibrado'){
       // Se conservan empuje, tirón, rodilla y cadera; se añaden dos huecos de énfasis.
       while(b.slots.length<6){let id=`${b.id}-emphasis-${b.slots.length}`;while(b.slots.some(s=>s.id===id))id+='x';b.slots.push({id,pattern:'rodilla',exerciseId:null,locked:false,autoEmphasis:true});}

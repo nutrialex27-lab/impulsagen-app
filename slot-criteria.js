@@ -1,4 +1,4 @@
-import {FAMILY_LABELS} from './data.js?v=ciclos-exactos';
+import {FAMILY_LABELS} from './data.js?v=cuatro-basicos';
 
 // Human-readable family labels for the optional exercise-bank chooser.
 const LABELS={

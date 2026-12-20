@@ -1,14 +1,14 @@
-import {strengthPrescription} from './strength-criteria.js?v=fuerza-controlada';
+import {strengthPrescription} from './strength-criteria.js?v=cuatro-basicos';
 import {exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=ciclos-exactos';
-import {formatTime,solveTiming} from './engine.js?v=fuerza-controlada';
-import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=fuerza-controlada';
+import {formatTime,solveTiming} from './engine.js?v=cuatro-basicos';
+import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=cuatro-basicos';
 import {stimulationForBlock,formatRamp} from './stimulation.js?v=ciclos-exactos';
-import {metabolicWorkSummary} from './session-variation.js?v=fuerza-controlada';
-import {EMPHASES,PROFILES} from './profiles.js?v=cambio-directo';
+import {metabolicWorkSummary} from './session-variation.js?v=cuatro-basicos';
+import {EMPHASES,PROFILES} from './profiles.js?v=cuatro-basicos';
 import {
   HYPERTROPHY_GROUPS,hypertrophyMuscleProposal,hypertrophyStimulation,
   isHypertrophyPlan,isHypertrophyWork
-} from './hypertrophy.js?v=fuerza-controlada';
+} from './hypertrophy.js?v=cuatro-basicos';
 
 const range=([min,max])=>min===max?String(min):`${min}-${max}`;
 const join=parts=>parts.filter(Boolean).join('  ·  ');
@@ -226,7 +226,7 @@ export async function renderRoutinePdf(sheet,{imageBytes}={}){
     }};
   }
   newPage();
-  for(const block of sheet.blocks){
+  const layouts=sheet.blocks.map(block=>{
     const rows=[
       ...paragraph(block.program,{font:bold,color:ink}),
       ...paragraph(block.intervals,{font:bold,color:ink}),
@@ -241,6 +241,16 @@ export async function renderRoutinePdf(sheet,{imageBytes}={}){
     ];
     const headingHeight=9+lines(block.heading,bold,10.5,columnWidth-60).length*12;
     const height=headingHeight+rows.reduce((sum,row)=>sum+row.height,0)+8;
+    return {block,rows,height};
+  });
+  // Six numbered blocks read across two columns. Independent column heights
+  // keep four strength illustrations on one sheet without shrinking the text.
+  const columnHeights=[0,0];
+  layouts.forEach(({height},index)=>columnHeights[index%2]+=height);
+  const across=layouts.length===6&&columnHeights.every(height=>height<=contentTop-bottom);
+  const columnBottoms=[contentTop,contentTop];
+  for(const [index,{block,rows,height}] of layouts.entries()){
+    if(across){column=index%2;y=columnBottoms[column];}
     if(y-bottom<Math.min(height,contentTop-bottom))nextColumn();
     blockHeading(block);
     for(const row of rows){
@@ -248,6 +258,7 @@ export async function renderRoutinePdf(sheet,{imageBytes}={}){
       row.paint(y);y-=row.height;
     }
     y-=8;
+    if(across)columnBottoms[column]=y;
   }
   const pages=pdf.getPages();
   pages.forEach((current,index)=>{

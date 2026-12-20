@@ -4,10 +4,34 @@ export const STRENGTH_SOURCES={
  resistance:'https://doi.org/10.1249/MSS.0000000000003897',
  ems:'https://doi.org/10.3389/fphys.2023.1174103'
 };
-export const STRENGTH_REFERENCE={on:20,off:30,seconds:300};
+export const STRENGTH_PATTERNS=['rodilla','empuje','cadera','tiron'];
+export const STRENGTH_REFERENCE={on:20,off:30,seconds:600};
 const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const BASIC_PATTERNS=new Set(['rodilla','cadera','empuje','tiron']);
+const BASIC_PATTERNS=new Set(STRENGTH_PATTERNS);
 const LOADABLE=new Set(['mancuernas','kettlebell','barra','disco','banda','polea','multipower','hexagonal','sala']);
+
+// Only called by an explicit session/block generation, never by restore/export.
+// Keep existing unique basics and pins, then complete the missing patterns.
+export function completeStrengthBasics(block){
+ const result=structuredClone(block),covered=new Set(),spare=[];
+ for(const slot of result.slots.filter(slot=>slot.locked))if(BASIC_PATTERNS.has(slot.pattern))covered.add(slot.pattern);
+ for(const slot of result.slots.filter(slot=>!slot.locked)){
+  if(BASIC_PATTERNS.has(slot.pattern)&&!covered.has(slot.pattern))covered.add(slot.pattern);
+  else spare.push(slot);
+ }
+ let changed=false;
+ for(const pattern of STRENGTH_PATTERNS.filter(pattern=>!covered.has(pattern))){
+  let slot=spare.shift();
+  if(!slot){
+   if(result.slots.length>=12)return {error:'Fuerza breve necesita un hueco para cada básico. Desbloquea un ejercicio repetido o elimina un hueco adicional; la sesión se conserva.'};
+   let id=`${result.id}-basic-${pattern}`;
+   while(result.slots.some(item=>item.id===id))id+='x';
+   slot={id,pattern,exerciseId:null,locked:false};result.slots.push(slot);
+  }else{slot.pattern=pattern;slot.exerciseId=null;delete slot.family;}
+  changed=true;
+ }
+ return {block:result,changed};
+}
 
 export function strengthExerciseSuitable(exercise){
  if(!exercise||!BASIC_PATTERNS.has(exercise.pattern))return false;

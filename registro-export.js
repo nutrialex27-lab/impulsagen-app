@@ -1,6 +1,6 @@
-import {solveTiming} from './engine.js?v=fuerza-controlada';
+import {solveTiming} from './engine.js?v=cuatro-basicos';
 import {stimulationForBlock} from './stimulation.js?v=ciclos-exactos';
-import {isHypertrophyPlan,hypertrophyStimulation} from './hypertrophy.js?v=fuerza-controlada';
+import {isHypertrophyPlan,hypertrophyStimulation} from './hypertrophy.js?v=cuatro-basicos';
 
 export const REGISTRO_INBOX='impulsafit-registro-routine-v1';
 const phases={activation:'activation',strength:'strength',main:'fullBody',core:'core',metabolic:'metabolic',recovery:'coolDown'};

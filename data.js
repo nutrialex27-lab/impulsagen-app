@@ -4,7 +4,7 @@ import {STRENGTH_RECORDS,FAMILY_LABELS as STRENGTH_FAMILY_LABELS} from './streng
 import {METABOLIC_RECORDS,METABOLIC_FAMILY_LABELS,METABOLIC_CATALOG_VERSION} from './metabolic-catalog.js?v=ciclos-exactos';
 import {GYM_RECORDS} from './gym-catalog.js?v=ciclos-exactos';
 import {VARIETY_CATALOG_VERSION,VARIETY_FAMILY_LABELS,VARIETY_ROWS} from './variety-catalog.js?v=ciclos-exactos';
-import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
+import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=cuatro-basicos';
 export const CATALOG_VERSION=CROSSTRAINING_CATALOG_VERSION;
 export const FAMILY_LABELS={...STRENGTH_FAMILY_LABELS,...METABOLIC_FAMILY_LABELS,...VARIETY_FAMILY_LABELS,...CROSSTRAINING_FAMILIES};
 export const MOVEMENT_LEVELS={1:'Baja',2:'Media',3:'Alta'};
@@ -126,7 +126,7 @@ export function makeTemplate(type='visual') {
   ];
   return [
     block('activation','Activación',['locomocion','rodilla','tiron']),
-    block('strength','Fuerza breve',['rodilla','empuje']),
+    block('strength','Fuerza breve',['rodilla','empuje','cadera','tiron']),
     block('main','Full body',['cadera','rodilla','tiron','empuje']),
     block('core','Core',['antirotacion','antiextension']),
     block('metabolic','Metabólico',['locomocion','global']),

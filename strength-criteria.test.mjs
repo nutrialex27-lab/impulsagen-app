@@ -23,7 +23,7 @@ test('high complexity does not override supported, loadable strength selection',
  const supported=records.get('base-28'),advanced=records.get('strength-pendlay');
  assert.ok(strengthExerciseRank(supported)<strengthExerciseRank(advanced));
  const block=makeTemplate('visual').find(b=>b.phase==='strength');block.slots=[{...block.slots[0],pattern:'tiron'}];
- const result=generate([block],[supported,advanced],filters,{blockId:block.id,rng:random(1)});
+ const result=generate([block],[supported,advanced],filters,{slotId:block.slots[0].id,rng:random(1)});
  assert.ok(result.blocks,result.error);assert.equal(result.blocks[0].slots[0].exerciseId,supported.id);
 });
 test('whole-session generation retains eligible basics and explicit strength renewal replaces them',()=>{
@@ -55,14 +55,14 @@ test('automatic strength programming holds 20/30 and complete cycles while the o
   for(const block of blocks){
    const t=solveTiming(block);assert.equal(t.error,undefined);assert.equal(t.total,block.targetSeconds);assert.equal(t.total%60,0);
    if(!cycles.has(block.phase))cycles.set(block.phase,new Set());cycles.get(block.phase).add(`${t.on}/${t.off}`);
-   if(block.phase==='strength'){assert.equal(t.on,20);assert.equal(t.off,30);assert.equal(t.rounds,3);assert.equal(t.total,300);}
+   if(block.phase==='strength'){assert.equal(t.on,20);assert.equal(t.off,30);assert.equal(t.rounds,3);assert.equal(t.total,600);}
   }
  }
  assert.deepEqual([...cycles.get('strength')],['20/30']);
  for(const phase of ['activation','main','core','metabolic'])assert.ok(cycles.get(phase).size>=4,phase);
  const old=structuredClone(blocks.find(b=>b.phase==='strength'));old.preferredOn=15;old.preferredOff=45;old.targetSeconds=240;old.durationReference=300;
  const normalized=varyMetabolicTiming([old],[old],{forceAll:true,solve:solveTiming,rng}).blocks[0];
- assert.equal(normalized.preferredOn,20);assert.equal(normalized.preferredOff,30);assert.equal(normalized.targetSeconds,300);
+ assert.equal(normalized.preferredOn,20);assert.equal(normalized.preferredOff,30);assert.equal(normalized.targetSeconds,600);
 });
 test('fixed, custom and beginner timings stay under the trainer control',()=>{
  const base=plan().find(b=>b.phase==='strength');
@@ -77,10 +77,11 @@ test('prescriptions use actual ON, rounds and local recovery instead of a fixed 
  const block=plan().find(b=>b.phase==='strength'),timing=solveTiming(block);
  const guide=strengthPrescription(block,'sin-definir',timing);
  assert.equal(guide.reps,'6–8 reps totales / ON');assert.equal(guide.sets,'3 exposiciones por ejercicio');
- assert.equal(guide.recovery,'80 s entre exposiciones del mismo ejercicio');assert.match(guide.margin,/3–4/);assert.match(guide.progression,/2 sesiones/);assert.match(guide.progression,/2–5%/);
+ assert.equal(guide.recovery,'180 s entre exposiciones del mismo ejercicio');assert.match(guide.margin,/3–4/);assert.match(guide.progression,/2 sesiones/);assert.match(guide.progression,/2–5%/);
  const novice=strengthPrescription(block,'principiante',timing);assert.equal(novice.reps,'4–6 reps totales / ON');assert.match(novice.margin,/≥4/);
  const custom={...block,preferredOn:30,preferredOff:40};const t=solveTiming(custom),different=strengthPrescription(custom,'sin-definir',t);
- assert.equal(different.reps,'10–12 reps totales / ON');assert.equal(different.recovery,'110 s entre exposiciones del mismo ejercicio');
+ assert.equal(different.reps,'10–12 reps totales / ON');assert.equal(different.recovery,'250 s entre exposiciones del mismo ejercicio');
+ assert.equal(strengthPrescription({...block,sequence:'pairs'},'sin-definir',timing).recovery,'80 s entre exposiciones del mismo ejercicio');
  assert.equal(strengthPrescription({...block,sequence:'exercise'},'sin-definir',timing).recovery,'30 s entre exposiciones del mismo ejercicio');
  assert.equal(strengthPrescription({...block,phase:'main'},'sin-definir',timing),null);
 });
@@ -88,7 +89,7 @@ test('the compact PDF includes the same strength prescription and remains one pa
  const blocks=plan(),before=structuredClone(blocks);
  const sheet=routineSheet({title:'Fuerza controlada',profile:'sin-definir',emphasis:'equilibrado',template:'visual',blocks,database:SEED});
  const block=sheet.blocks.find(b=>b.heading.includes('Fuerza breve'));
- assert.match(block.effort,/6–8 reps/);assert.match(block.coaching,/80 s/);assert.match(block.progression,/2–5%/);assert.equal(block.duration,'5 min');
+ assert.match(block.effort,/6–8 reps/);assert.match(block.coaching,/180 s/);assert.match(block.progression,/2–5%/);assert.equal(block.duration,'10 min');
  const bytes=await renderRoutinePdf(sheet,{imageBytes:await readFile(new URL('./exercise-atlas.jpg',import.meta.url))});
  assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);assert.deepEqual(blocks,before);
 });

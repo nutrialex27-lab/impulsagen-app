@@ -1,10 +1,10 @@
-import {STRENGTH_REFERENCE} from './strength-criteria.js?v=fuerza-controlada';
+import {STRENGTH_REFERENCE} from './strength-criteria.js?v=cuatro-basicos';
 // Reference: ImpulsaFit weekly metabolic routines S9-S12. The additional
 // lower-duty variants below are new programming options, not historical claims.
-import {NOVICE_TIMINGS,NOVICE_CHANNELS,NOVICE_LEVELS,noviceTiming} from './novice-presets.js?v=ciclos-exactos';
-import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
+import {NOVICE_TIMINGS,NOVICE_CHANNELS,NOVICE_LEVELS,noviceTiming} from './novice-presets.js?v=cuatro-basicos';
+import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=cuatro-basicos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
-export {METABOLIC_TIMINGS} from './metabolic-presets.js?v=ciclos-exactos';
+export {METABOLIC_TIMINGS} from './metabolic-presets.js?v=cuatro-basicos';
 export const PHASE_ORDER_VERSION=6;
 export const PROGRAMMING_VERSION=6;
 export const CHANNELS=['PIERNAS','ISQUIO','GLÚTEOS','LUMBAR','DORSAL','TRAPECIO','ABDOM.','PECHO','BRAZO','EXTRA1'];

@@ -1,6 +1,6 @@
-import {roundBlockDurations,solveTiming,fitMetabolicDurations} from './engine.js?v=fuerza-controlada';
-import {METABOLIC_TIMINGS,varyMetabolicTiming} from './metabolic.js?v=fuerza-controlada';
-import {HYPERTROPHY_LIMIT,isHypertrophyBlock,isHypertrophyWork,plannedEmsSeconds,varyHypertrophyTiming} from './hypertrophy.js?v=fuerza-controlada';
+import {roundBlockDurations,solveTiming,fitMetabolicDurations} from './engine.js?v=cuatro-basicos';
+import {METABOLIC_TIMINGS,varyMetabolicTiming} from './metabolic.js?v=cuatro-basicos';
+import {HYPERTROPHY_LIMIT,isHypertrophyBlock,isHypertrophyWork,plannedEmsSeconds,varyHypertrophyTiming} from './hypertrophy.js?v=cuatro-basicos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 
 export const METABOLIC_SESSION_SECONDS=35*60;
