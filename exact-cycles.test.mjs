@@ -84,7 +84,7 @@ test('repeated generation varies cycles and exercises, honors advanced filters, 
     }
    }
   }
-  for(const [phase,values] of cycles)assert.ok(values.size>=4,`${phase}: ${[...values]}`);
+  for(const [phase,values] of cycles){if(phase==='strength')assert.deepEqual([...values],['20/30']);else assert.ok(values.size>=4,`${phase}: ${[...values]}`);}
   for(const [phase,reached] of coverage){assert.ok(reached.cross,`${phase}: crosstraining remains in the rotation`);assert.ok(reached.ids.size>reached.slots,`${phase}: alternatives rotate`);}
  }
 });

@@ -1,6 +1,6 @@
 import {PHASES} from './data.js?v=ciclos-exactos';
 import {applyEmphasis} from './profiles.js?v=cambio-directo';
-import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=cambio-directo';
+import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=fuerza-controlada';
 import {PHASE_PATTERNS} from './builder.js?v=criterios-ampliados';
 import {NOVICE_TIMINGS,noviceTiming,upgradeNoviceBlocks} from './novice-presets.js?v=ciclos-exactos';
 

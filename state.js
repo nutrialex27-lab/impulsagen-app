@@ -1,12 +1,12 @@
 import {withoutSlotFamilies} from './exercise-rotation.js?v=cambio-directo';
 import {CATALOG_VERSION,SEED,PATTERNS,PHASES,EQUIPMENT,PATTERN_GROUP,FAMILY_LABELS} from './data.js?v=ciclos-exactos';
 import {PROFILES,EMPHASES} from './profiles.js?v=cambio-directo';
-import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=cambio-directo';
-import {migrateProgramming,PHASE_ORDER_VERSION,PROGRAMMING_VERSION} from './metabolic.js?v=ciclos-exactos';
+import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=fuerza-controlada';
+import {migrateProgramming,PHASE_ORDER_VERSION,PROGRAMMING_VERSION} from './metabolic.js?v=fuerza-controlada';
 import {upgradeNoviceBlocks} from './novice-presets.js?v=ciclos-exactos';
 import {recommendedOrder} from './builder.js?v=criterios-ampliados';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
-import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=cambio-directo';
+import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=fuerza-controlada';
 export {CATALOG_VERSION};
 export function upgradeState(input){
   validateBackup(input,PATTERNS,PHASES,EQUIPMENT);

@@ -1,13 +1,14 @@
+import {strengthPrescription} from './strength-criteria.js?v=fuerza-controlada';
 import {exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=ciclos-exactos';
-import {formatTime,solveTiming} from './engine.js?v=cambio-directo';
-import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=ciclos-exactos';
+import {formatTime,solveTiming} from './engine.js?v=fuerza-controlada';
+import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=fuerza-controlada';
 import {stimulationForBlock,formatRamp} from './stimulation.js?v=ciclos-exactos';
-import {metabolicWorkSummary} from './session-variation.js?v=cambio-directo';
+import {metabolicWorkSummary} from './session-variation.js?v=fuerza-controlada';
 import {EMPHASES,PROFILES} from './profiles.js?v=cambio-directo';
 import {
   HYPERTROPHY_GROUPS,hypertrophyMuscleProposal,hypertrophyStimulation,
   isHypertrophyPlan,isHypertrophyWork
-} from './hypertrophy.js?v=cambio-directo';
+} from './hypertrophy.js?v=fuerza-controlada';
 
 const range=([min,max])=>min===max?String(min):`${min}-${max}`;
 const join=parts=>parts.filter(Boolean).join('  ·  ');
@@ -49,6 +50,7 @@ export function routineSheet(plan){
     blocks:blocks.map((block,index)=>{
       const timing=timings[index];
       const {on,off,rounds,cycles,buffer,extraRest}=timing;
+      const strength=hypertrophy?null:strengthPrescription(block,profile,timing);
       const voluntary=block.timingPolicy==='no-ems';
       const continuous=!voluntary&&block.phase==='recovery';
       const {hz,ems,rpe,rampUp,rampDown,program}=hypertrophy
@@ -70,7 +72,7 @@ export function routineSheet(plan){
         ? join([block.sequence==='pairs'?'Parejas':'Minibloques',...groups.map(group=>`(${group.join('-')}) × ${rounds}`)])
         : '';
       const maxRpe=block.phase==='metabolic'&&profile!=='principiante'?' máx.':'';
-      const effort=join([!voluntary&&`Sensación EMS ${range(ems)}/10`,`RPE físico ${range(rpe)}/10${maxRpe}`]);
+      const effort=join([!voluntary&&`Sensación EMS ${range(ems)}/10`,`RPE físico ${range(rpe)}/10${maxRpe}`,strength?.repsShort,strength?.marginShort]);
       const pulse=program
         ? join(['Pulso (µs)',...program.pulseWidths.map((width,index)=>`${CHANNELS[index]} ${width}`)])
         : !hypertrophy&&!voluntary?'Comprobar ancho de pulso en Wiemspro':'';
@@ -78,6 +80,8 @@ export function routineSheet(plan){
         heading:`${String(index+1).padStart(2,'0')}   ${block.name}`,
         duration:timing.total%60===0?`${timing.total/60} min`:formatTime(timing.total),
         intervals,effort,rest,order,
+        coaching:strength?.coachingPdf||'',
+        progression:strength?.progressionPdf||'',
         program:program?`Wiemspro · ${program.name}`:'',
         pulse,
         exercises:block.slots.map(slot=>exercises.get(slot.exerciseId)?.name),
@@ -229,6 +233,8 @@ export async function renderRoutinePdf(sheet,{imageBytes}={}){
       ...paragraph(block.effort),
       ...paragraph(block.rest),
       ...paragraph(block.order),
+      ...paragraph(block.coaching,{font:bold,color:ink}),
+      ...paragraph(block.progression,{fontSize:8}),
       ...(block.program?paragraph(block.pulse,{fontSize:8}):[]),
       ...exerciseRows(block),
       ...(block.channels?[channelRow(block.channels)]:[])

@@ -1,3 +1,4 @@
+import {STRENGTH_REFERENCE} from './strength-criteria.js?v=fuerza-controlada';
 // Reference: ImpulsaFit weekly metabolic routines S9-S12. The additional
 // lower-duty variants below are new programming options, not historical claims.
 import {NOVICE_TIMINGS,NOVICE_CHANNELS,NOVICE_LEVELS,noviceTiming} from './novice-presets.js?v=ciclos-exactos';
@@ -106,6 +107,20 @@ export function varyMetabolicTiming(before,after,{enabled=true,beginner=false,fo
     block.slots.length!==previous.slots.length||block.slots.some(slot=>slot.exerciseId!==previous.slots.find(item=>item.id===slot.id)?.exerciseId)
   );
   if(!affected||block.phase==='recovery'||block.timingLocked||block.timingPolicy==='pending'||wiemsproProgram(block))continue;
+  if(block.phase==='strength'){
+    // Keep comparisons meaningful; the other blocks still vary their cycles.
+    if(block.timingPolicy==='custom'||block.roundMode==='manual')continue;
+    if(beginner)continue;
+    const reference=block.durationReference??block.targetSeconds;
+    const candidate={...block,preferredOn:STRENGTH_REFERENCE.on,preferredOff:STRENGTH_REFERENCE.off,targetSeconds:reference};
+    const timing=solve(candidate);
+    if(!timing.error){
+      const revised=candidate.preferredOn!==block.preferredOn||candidate.preferredOff!==block.preferredOff||timing.total!==block.targetSeconds;
+      Object.assign(block,candidate,{targetSeconds:timing.total});
+      if(revised)changed++;
+    }
+    continue;
+  }
   const rule=METABOLIC_TIMINGS[block.phase];
   const reference=block.durationReference??block.targetSeconds;
   const history=block.recentCycles??[];
