@@ -1,4 +1,4 @@
-import {PHASES} from './data.js?v=cuatro-basicos';
+import {PHASES} from './data.js?v=variantes-todos';
 import {METABOLIC_TIMINGS} from './metabolic-presets.js?v=cuatro-basicos';
 export const PHASE_PATTERNS={activation:['locomocion','rodilla','tiron'],strength:['rodilla','empuje','cadera','tiron'],main:['cadera','rodilla','tiron','empuje'],core:['antirotacion','antiextension'],metabolic:['locomocion','global'],recovery:['movilidad','respiracion']};
 const REFERENCES=Object.fromEntries(Object.entries(METABOLIC_TIMINGS).map(([k,v])=>[k,[v.on,v.off]]));

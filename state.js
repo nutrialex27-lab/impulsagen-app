@@ -1,10 +1,10 @@
-import {withoutSlotFamilies} from './exercise-rotation.js?v=cambio-directo';
-import {CATALOG_VERSION,SEED,PATTERNS,PHASES,EQUIPMENT,PATTERN_GROUP,FAMILY_LABELS} from './data.js?v=cuatro-basicos';
-import {PROFILES,EMPHASES} from './profiles.js?v=cuatro-basicos';
-import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=cuatro-basicos';
+import {withoutSlotFamilies} from './exercise-rotation.js?v=variantes-todos';
+import {CATALOG_VERSION,SEED,PATTERNS,PHASES,EQUIPMENT,PATTERN_GROUP,FAMILY_LABELS} from './data.js?v=variantes-todos';
+import {PROFILES,EMPHASES} from './profiles.js?v=variantes-todos';
+import {validateBackup,eligible,alternativeEligible,fitMetabolicDurations} from './engine.js?v=variantes-todos';
 import {migrateProgramming,PHASE_ORDER_VERSION,PROGRAMMING_VERSION} from './metabolic.js?v=cuatro-basicos';
 import {upgradeNoviceBlocks} from './novice-presets.js?v=cuatro-basicos';
-import {recommendedOrder} from './builder.js?v=cuatro-basicos';
+import {recommendedOrder} from './builder.js?v=variantes-todos';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
 import {isHypertrophyBlock,isHypertrophyPlan,isHypertrophyWork} from './hypertrophy.js?v=cuatro-basicos';
 export {CATALOG_VERSION};

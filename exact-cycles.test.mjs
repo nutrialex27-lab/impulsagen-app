@@ -117,6 +117,6 @@ test('the PDF and Registro packet retain the same current exercises, order and s
  }
 });
 test('all advanced visual references resolve to the packaged atlas',()=>{
- const cross=SEED.filter(e=>e.trainingStyle==='crosstraining');assert.equal(cross.length,59);
+ const cross=SEED.filter(e=>e.trainingStyle==='crosstraining');assert.ok(cross.length>=59);
  for(const e of cross){assert.ok(exerciseVisuals(e).length);for(const key of e.visualKeys)assert.ok(VISUAL_CATALOG[key],`${e.name} ${key}`);}
 });

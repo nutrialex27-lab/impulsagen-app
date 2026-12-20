@@ -1,4 +1,4 @@
-export const RECENT_EXERCISE_LIMIT=40;
+export const RECENT_EXERCISE_LIMIT=240;
 
 // A change of grip or equipment can share a movement family for rotation.
 // The original catalog families are still available as search filters.

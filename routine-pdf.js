@@ -1,10 +1,10 @@
 import {strengthPrescription} from './strength-criteria.js?v=cuatro-basicos';
 import {exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=ciclos-exactos';
-import {formatTime,solveTiming} from './engine.js?v=cuatro-basicos';
+import {formatTime,solveTiming} from './engine.js?v=variantes-todos';
 import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=cuatro-basicos';
 import {stimulationForBlock,formatRamp} from './stimulation.js?v=ciclos-exactos';
-import {metabolicWorkSummary} from './session-variation.js?v=cuatro-basicos';
-import {EMPHASES,PROFILES} from './profiles.js?v=cuatro-basicos';
+import {metabolicWorkSummary} from './session-variation.js?v=variantes-todos';
+import {EMPHASES,PROFILES} from './profiles.js?v=variantes-todos';
 import {
   HYPERTROPHY_GROUPS,hypertrophyMuscleProposal,hypertrophyStimulation,
   isHypertrophyPlan,isHypertrophyWork

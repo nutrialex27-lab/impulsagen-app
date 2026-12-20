@@ -1,11 +1,11 @@
 import {strengthExerciseSuitable,strengthExerciseRank,STRENGTH_PATTERNS,completeStrengthBasics} from './strength-criteria.js?v=cuatro-basicos';
-import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=cuatro-basicos';
+import {PATTERN_GROUP,exerciseInBankPhase} from './data.js?v=variantes-todos';
 import {METABOLIC_TIMINGS} from './metabolic.js?v=cuatro-basicos';
 import {NOVICE_TIMINGS} from './novice-presets.js?v=cuatro-basicos';
 import {validStimulation} from './stimulation.js?v=ciclos-exactos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
-import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies,withoutSlotFamilies} from './exercise-rotation.js?v=cambio-directo';
+import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies,withoutSlotFamilies} from './exercise-rotation.js?v=variantes-todos';
 import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=cuatro-basicos';
 export const VARIATION_MODES={zone:'Misma zona · más variedad',pattern:'Mismo patrón · más específico',block:'Todo el bloque · recomponer'};
 export function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
@@ -123,7 +123,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
     }
   }
   const familyUsed=new Map(),essentialUsed=new Map(),groupUsed=new Map(),groupGoals=new Map();
-  const blockMovements=new Map(),blockPatterns=new Map();
+  const blockMovements=new Map(),blockPatterns=new Map(),blockFamilies=new Map();
   const movements=new Map(database.map(exercise=>[exercise.id,movementFamilies(exercise)]));
   const essentials=new Set(['rodilla','cadera','empuje','tiron']);
   // Strength keeps its four individual patterns, including direct replacements.
@@ -136,6 +136,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
     increment(familyUsed,rotationFamily(e),n);
     increment(groupUsed,key(b,PATTERN_GROUP[e.pattern]),n);
     increment(blockPatterns,key(b,e.pattern),n);
+    increment(blockFamilies,key(b,rotationFamily(e)),n);
     for(const family of movements.get(e.id))increment(blockMovements,key(b,family),n);
     if(['strength','main'].includes(b.phase))increment(essentialUsed,e.pattern,n);
   };
@@ -219,14 +220,18 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
     const options=t.options.filter(({e})=>available(t,e)).sort((a,b)=>{
       const levelOrder=preferComplexity?b.e.level-a.e.level:0;
       const strengthOrder=t.b.phase==='strength'?strengthExerciseRank(a.e)-strengthExerciseRank(b.e):0;
+      const localFamilyOrder=(blockFamilies.get(key(t.b,a.family))||0)-(blockFamilies.get(key(t.b,b.family))||0);
       const salaOrder=preferSala?Number(isMachine(b.e))-Number(isMachine(a.e)):0;
       const repeatOrder=Number(a.recentExercise!==undefined)-Number(b.recentExercise!==undefined);
       const recentOrder=a.recentExercise!==undefined&&b.recentExercise!==undefined?b.recentExercise-a.recentExercise:0;
+      const previousFamilyOrder=Number(oldFamilies.has(a.family))-Number(oldFamilies.has(b.family));
       const crossOrder=filters.level===3&&['main','core','metabolic'].includes(t.b.phase)?Number(b.e.trainingStyle==='crosstraining')-Number(a.e.trainingStyle==='crosstraining'):0;
       const usedFamilyOrder=(familyUsed.get(a.family)||0)-(familyUsed.get(b.family)||0);
       const patternOrder=t.b.phase==='main'&&!isHypertrophyBlock(t.b)
         ? (blockPatterns.get(key(t.b,a.e.pattern))||0)-(blockPatterns.get(key(t.b,b.e.pattern))||0):0;
-      return salaOrder||patternOrder||strengthOrder||levelOrder||usedFamilyOrder||repeatOrder||recentOrder||crossOrder||score(a)-score(b);
+      // Preferences decide between equally fresh choices. They must not trap
+      // rotation in two supported basics while dozens of eligible ones wait.
+      return patternOrder||levelOrder||localFamilyOrder||repeatOrder||recentOrder||previousFamilyOrder||salaOrder||usedFamilyOrder||strengthOrder||crossOrder||score(a)-score(b);
     });
     for(const {e} of options) {
       occupied.add(e.id);track(e,t.b,1);t.s.exerciseId=e.id;t.s.pattern=e.pattern;

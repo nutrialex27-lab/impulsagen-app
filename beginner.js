@@ -1,7 +1,7 @@
-import {PHASES} from './data.js?v=cuatro-basicos';
-import {applyEmphasis} from './profiles.js?v=cuatro-basicos';
-import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=cuatro-basicos';
-import {PHASE_PATTERNS} from './builder.js?v=cuatro-basicos';
+import {PHASES} from './data.js?v=variantes-todos';
+import {applyEmphasis} from './profiles.js?v=variantes-todos';
+import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=variantes-todos';
+import {PHASE_PATTERNS} from './builder.js?v=variantes-todos';
 import {NOVICE_TIMINGS,noviceTiming,upgradeNoviceBlocks} from './novice-presets.js?v=cuatro-basicos';
 
 export const BEGINNER_TOTAL_SECONDS=1200;

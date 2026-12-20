@@ -39,8 +39,9 @@ test('the direct change is freed from a family picked in the previous menu',()=>
  const block=oneSlot('rodilla','cross-box-lateral');
  block.slots[0].family='crossstep';block.slots[0].locked=true;
  const before=structuredClone(block),current=records.get(block.slots[0].exerciseId);
- assert.equal(SEED.filter(e=>e.family===current.family&&eligible(e,block,block.slots[0],filters)).length,1);
- const result=generate([block],SEED,filters,{slotId:block.slots[0].id,rng:random(991)});
+ const database=SEED.filter(e=>e.family!==current.family||e.id===current.id);
+ assert.equal(database.filter(e=>e.family===current.family&&eligible(e,block,block.slots[0],filters)).length,1);
+ const result=generate([block],database,filters,{slotId:block.slots[0].id,rng:random(991)});
  assert.ok(result.blocks,result.error);
  const slot=result.blocks[0].slots[0];
  assert.notEqual(slot.exerciseId,current.id);assert.notEqual(records.get(slot.exerciseId).family,current.family);
