@@ -1,6 +1,6 @@
 import {PHASES} from './data.js?v=variantes-todos';
 import {applyEmphasis} from './profiles.js?v=variantes-todos';
-import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=variantes-todos';
+import {eligible,generate,roundBlockDurations,validateSession} from './engine.js?v=rotacion-completa';
 import {PHASE_PATTERNS} from './builder.js?v=variantes-todos';
 import {NOVICE_TIMINGS,noviceTiming,upgradeNoviceBlocks} from './novice-presets.js?v=cuatro-basicos';
 

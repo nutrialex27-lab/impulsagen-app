@@ -1,4 +1,4 @@
-import {roundBlockDurations,solveTiming,fitMetabolicDurations} from './engine.js?v=variantes-todos';
+import {roundBlockDurations,solveTiming,fitMetabolicDurations} from './engine.js?v=rotacion-completa';
 import {METABOLIC_TIMINGS,varyMetabolicTiming} from './metabolic.js?v=cuatro-basicos';
 import {HYPERTROPHY_LIMIT,isHypertrophyBlock,isHypertrophyWork,plannedEmsSeconds,varyHypertrophyTiming} from './hypertrophy.js?v=cuatro-basicos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';

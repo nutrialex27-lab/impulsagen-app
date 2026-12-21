@@ -1,9 +1,9 @@
 import {strengthPrescription} from './strength-criteria.js?v=cuatro-basicos';
 import {exerciseVisualReference,exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=imagenes-afinadas';
-import {formatTime,solveTiming} from './engine.js?v=variantes-todos';
+import {formatTime,solveTiming} from './engine.js?v=rotacion-completa';
 import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=cuatro-basicos';
 import {stimulationForBlock,formatRamp} from './stimulation.js?v=ciclos-exactos';
-import {metabolicWorkSummary} from './session-variation.js?v=variantes-todos';
+import {metabolicWorkSummary} from './session-variation.js?v=rotacion-completa';
 import {EMPHASES,PROFILES} from './profiles.js?v=variantes-todos';
 import {
   HYPERTROPHY_GROUPS,hypertrophyMuscleProposal,hypertrophyStimulation,

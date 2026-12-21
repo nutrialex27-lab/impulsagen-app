@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SEED,DEFAULT_EQUIPMENT,makeTemplate,PATTERNS,PHASES,EQUIPMENT,CATALOG_VERSION} from './data.js';
 import {EXPANDED_RECORDS,EXPANDED_CATALOG_VERSION} from './expanded-catalog.js';
-import {generate,eligible,validateSession,validateBackup,solveTiming,fitMetabolicDurations} from './engine.js';
+import {generate,eligible,alternativeEligible,validateSession,validateBackup,solveTiming,fitMetabolicDurations} from './engine.js';
 import {strengthExerciseSuitable} from './strength-criteria.js';
 import {upgradeState} from './state.js';
 import {PROGRAMMING_VERSION} from './metabolic.js';
@@ -34,10 +34,7 @@ test('every compatible option can rotate before repeats across all six blocks',(
  for(const [phase,patterns] of Object.entries(cases))for(const pattern of patterns){
   const block=makeTemplate().find(item=>item.phase===phase);
   block.slots=[{...block.slots[0],pattern,exerciseId:null}];
-  let pool=SEED.filter(exercise=>eligible(exercise,block,block.slots[0],filters)&&(phase!=='strength'||strengthExerciseSuitable(exercise)));
-  if(['main','core','metabolic'].includes(phase)){
-   const highest=Math.max(...pool.map(exercise=>exercise.level));pool=pool.filter(exercise=>exercise.level===highest);
-  }
+  const pool=SEED.filter(exercise=>alternativeEligible(exercise,block,block.slots[0],filters)&&(phase!=='strength'||strengthExerciseSuitable(exercise)));
   assert.ok(pool.length>=5,`${phase}/${pattern}: ${pool.length}`);
   const rng=random(80341),ids=[];let blocks=[block];
   for(let n=0;n<pool.length*2;n++){

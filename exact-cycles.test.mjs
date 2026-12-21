@@ -59,7 +59,7 @@ test('five-block legacy drafts restore Full body before Core and preserve exerci
  const six=plan('visual');six.programmingVersion=5;six.blocks.reverse();
  assert.deepEqual(upgradeState(six).blocks.map(b=>b.id),six.blocks.map(b=>b.id));
 });
-test('repeated generation varies cycles and exercises, honors advanced filters, and stays exact',()=>{
+test('repeated generation varies cycles and exercises, honors filters, and stays exact',()=>{
  const rng=seeded();
  for(const type of ['weekly','visual']){
   const current=plan(type),cycles=new Map(),coverage=new Map();
@@ -75,7 +75,6 @@ test('repeated generation varies cycles and exercises, honors advanced filters, 
     cycles.get(block.phase).add(`${t.on}/${t.off}`);
     if(['main','core','metabolic'].includes(block.phase)){
      const exercises=block.slots.map(s=>current.database.find(e=>e.id===s.exerciseId));
-     assert.ok(exercises.every(e=>e.level===3));
      if(!coverage.has(block.phase))coverage.set(block.phase,{ids:new Set(),cross:false,slots:block.slots.length});
      const reached=coverage.get(block.phase);
      exercises.forEach(exercise=>reached.ids.add(exercise.id));

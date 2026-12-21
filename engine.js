@@ -5,7 +5,7 @@ import {NOVICE_TIMINGS} from './novice-presets.js?v=cuatro-basicos';
 import {validStimulation} from './stimulation.js?v=ciclos-exactos';
 import {wiemsproProgram} from './wiemspro.js?v=ciclos-exactos';
 import {GYM_EQUIPMENT} from './gym-catalog.js?v=ciclos-exactos';
-import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies,withoutSlotFamilies} from './exercise-rotation.js?v=variantes-todos';
+import {RECENT_EXERCISE_LIMIT,exerciseRecency,rememberExercise,rotationFamily,movementFamilies,withoutSlotFamilies} from './exercise-rotation.js?v=rotacion-completa';
 import {HYPERTROPHY_LIMIT,isHypertrophyPlan,isHypertrophyBlock,isHypertrophyWork,solveHypertrophyTiming,validHypertrophyBlock,hypertrophyExerciseSuitable,plannedEmsSeconds} from './hypertrophy.js?v=cuatro-basicos';
 export const VARIATION_MODES={zone:'Misma zona · más variedad',pattern:'Mismo patrón · más específico',block:'Todo el bloque · recomponer'};
 export function formatTime(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
@@ -184,8 +184,13 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
   function search(index,advancedOnly) {
     if(index===tasks.length)return !missing().length;
     if(++steps>100000)return false;
-    const available=(t,e)=>canUse(t,e)&&(!advancedOnly||t.advancedLevel===null||e.level===t.advancedLevel);
     const remaining=tasks.slice(index);
+    const available=(t,e)=>canUse(t,e)&&(!advancedOnly||t.advancedLevel===null||e.level===t.advancedLevel);
+    const needed=missing(),primary=remaining.filter(t=>['strength','main'].includes(t.b.phase));
+    // Reserve enough slots for the required basics before exploring variants
+    // of an unrelated pattern. Otherwise fresh choices can cause a large,
+    // impossible search through equivalent exercises.
+    if(needed.length>primary.length)return false;
     // A valid main block needs a different movement family for every open slot.
     // Matching detects restricted pools before exploring equivalent variants.
     const main=remaining.filter(t=>t.b.phase==='main'&&!isHypertrophyBlock(t.b));
@@ -204,7 +209,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
       owners.set(family,index);return true;
     });
     if(choices.some((_,index)=>!match(index,new Set())))return false;
-    if(missing().some(p=>!remaining.some(t=>['strength','main'].includes(t.b.phase)&&t.options.some(({e})=>e.pattern===p&&available(t,e)))))return false;
+    if(needed.some(p=>!primary.some(t=>t.options.some(({e})=>e.pattern===p&&available(t,e)))))return false;
     const t=tasks[index];
     const supported=exercise=>exercise.position==='sentado'||/apoyo|pared|banco/.test(exercise.name.toLocaleLowerCase('es'));
     const score=({e,family,noise,recentExercise,recentFamily})=>{
@@ -231,7 +236,7 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
         ? (blockPatterns.get(key(t.b,a.e.pattern))||0)-(blockPatterns.get(key(t.b,b.e.pattern))||0):0;
       // Preferences decide between equally fresh choices. They must not trap
       // rotation in two supported basics while dozens of eligible ones wait.
-      return patternOrder||levelOrder||localFamilyOrder||repeatOrder||recentOrder||previousFamilyOrder||salaOrder||usedFamilyOrder||strengthOrder||crossOrder||score(a)-score(b);
+      return repeatOrder||recentOrder||patternOrder||localFamilyOrder||levelOrder||previousFamilyOrder||salaOrder||usedFamilyOrder||strengthOrder||crossOrder||score(a)-score(b);
     });
     for(const {e} of options) {
       occupied.add(e.id);track(e,t.b,1);t.s.exerciseId=e.id;t.s.pattern=e.pattern;
@@ -240,12 +245,14 @@ export function generate(blocks,database,filters,{blockId=null,blockIds=null,slo
     }
     return false;
   }
-  // Resolve advanced compounds together, including their shared movements.
-  const hasAdvanced=tasks.some(task=>task.advancedLevel!==null);
+  // Start with advanced compounds when a block has no history. After that,
+  // novelty and least-recent use apply across every compatible complexity.
+  const hasAdvanced=tasks.some(task=>task.advancedLevel!==null)
+    &&tasks.every(task=>!recencyByBlock.get(task.b.id).exercises.size);
   let solved=search(0,hasAdvanced);
   if(!solved&&hasAdvanced){steps=0;solved=search(0,false);}
   if(!solved)return {error:'No hay suficientes alternativas para combinar movimientos distintos con estos filtros. Revisa el material o los criterios; tu sesión se conserva.'};
-  for(const {b,previousId} of tasks)rememberExercise(b,previousId);
+  for(const {b,previousId} of tasks)rememberExercise(b,previousId,records);
   return {blocks:result};
 }
 export function validateSession(blocks,database,filters,{allowPendingTiming=false}={}) {

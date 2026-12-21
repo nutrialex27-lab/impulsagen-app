@@ -16,3 +16,11 @@ La galería y el PDF comparten la misma selección de figuras. Distinguen el ges
 Se revisaron las posiciones del atlas de Open Exercise Illustrations (CC0, imágenes de origen generadas con IA). El atlas incluye 292 referencias, con posturas separadas para sentadilla dividida y planchas. Esto no equivale a disponer de una imagen exacta para cada variante del banco.
 
 Regresiones de correspondencia visual y conservación del plan: `node --test exercise-visuals.test.mjs`.
+
+## Recorrido completo del banco
+
+Al pulsar Cambiar, las opciones compatibles sin mostrar tienen prioridad sobre la complejidad, las preferencias de apoyo o material y la familia. Después se recuperan primero las menos recientes. El nivel configurado sigue siendo el máximo permitido; las fichas retiradas, desactivadas o incompatibles con el bloque y sus filtros quedan fuera del recorrido. Full body conserva sus restricciones de movimientos distintos y Fuerza breve sus cuatro patrones.
+
+El historial cubre hasta las 3000 fichas admitidas por el banco y se conserva en las sesiones, los borradores y las copias de seguridad. Las fichas compatibles que se añadan entran antes de repetir. Abrir o descargar una rutina no cambia sus ejercicios.
+
+Verificación: `node --test bank-rotation.test.mjs all-blocks-variety.test.mjs slot-criteria.test.mjs`.

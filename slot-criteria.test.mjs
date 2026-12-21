@@ -19,9 +19,9 @@ function oneSlot(pattern,id){
  return block;
 }
 
-test('one-click changes visit every compatible advanced exercise before repeating',()=>{
+test('one-click changes visit the whole compatible bank before repeating',()=>{
  let block=oneSlot('empuje','cross-push-tap');const rng=random(84201);
- const count=SEED.filter(e=>e.level===3&&eligible(e,block,block.slots[0],filters)).length;
+ const count=SEED.filter(e=>eligible(e,block,block.slots[0],filters)).length;
  assert.ok(count>=6);
  const sequence=[block.slots[0].exerciseId];
  for(let n=0;n<count*2-1;n++){
@@ -29,7 +29,7 @@ test('one-click changes visit every compatible advanced exercise before repeatin
   const result=generate([block],SEED,filters,{slotId:block.slots[0].id,rng});
   assert.ok(result.blocks,result.error);assert.deepEqual(block,before);
   block=result.blocks[0];assert.notEqual(block.slots[0].exerciseId,old);
-  assert.equal(records.get(block.slots[0].exerciseId).level,3);
+  assert.ok(eligible(records.get(block.slots[0].exerciseId),block,block.slots[0],filters));
   sequence.push(block.slots[0].exerciseId);
  }
  assert.equal(new Set(sequence.slice(0,count)).size,count);

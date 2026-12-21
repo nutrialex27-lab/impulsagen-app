@@ -1,4 +1,5 @@
-export const RECENT_EXERCISE_LIMIT=240;
+// Match the maximum supported bank size so a full tour cannot forget a record.
+export const RECENT_EXERCISE_LIMIT=3000;
 
 // A change of grip or equipment can share a movement family for rotation.
 // The original catalog families are still available as search filters.
@@ -63,10 +64,11 @@ export function movementFamilies(exercise){
 
 export const rotationFamily=exercise=>movementFamilies(exercise)[0];
 
-export function rememberExercise(block,previousId){
+export function rememberExercise(block,previousId,records=null){
   if(!previousId)return;
   const older=block.recentExerciseIds??[];
-  block.recentExerciseIds=[previousId,...older.filter(id=>id!==previousId)].slice(0,RECENT_EXERCISE_LIMIT);
+  block.recentExerciseIds=[...new Set([previousId,...older])]
+    .filter(id=>!records||records.has(id)).slice(0,RECENT_EXERCISE_LIMIT);
 }
 
 export function exerciseRecency(block,records){

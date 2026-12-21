@@ -1,4 +1,4 @@
-import {solveTiming} from './engine.js?v=variantes-todos';
+import {solveTiming} from './engine.js?v=rotacion-completa';
 import {stimulationForBlock} from './stimulation.js?v=ciclos-exactos';
 import {isHypertrophyPlan,hypertrophyStimulation} from './hypertrophy.js?v=cuatro-basicos';
 

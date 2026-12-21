@@ -83,7 +83,7 @@ test('all catalog references fit the packaged atlas and unsupported variants exp
  }
  const html=await readFile(new URL('./index.html',import.meta.url),'utf8');
  const css=await readFile(new URL('./styles.css',import.meta.url),'utf8');
- assert.match(html,/app.js\?v=imagenes-afinadas/);assert.match(html,/styles.css\?v=imagenes-afinadas/);
+ assert.match(html,/app.js\?v=rotacion-completa/);assert.match(html,/styles.css\?v=imagenes-afinadas/);
  assert.match(css,/exercise-atlas.jpg\?v=imagenes-afinadas/);assert.match(ATLAS_URL,/imagenes-afinadas/);
 });
 test('screen and one-page PDF use the same references without replacing the planned session',async()=>{
