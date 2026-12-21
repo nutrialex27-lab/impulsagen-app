@@ -6,7 +6,7 @@ import {generate,eligible,validateSession,validateBackup,solveTiming,fitMetaboli
 import {strengthExerciseSuitable} from './strength-criteria.js';
 import {upgradeState} from './state.js';
 import {PROGRAMMING_VERSION} from './metabolic.js';
-import {exerciseVisuals,VISUAL_CATALOG} from './exercise-visuals.js';
+import {exerciseVisualReference,VISUAL_CATALOG} from './exercise-visuals.js';
 
 const filters={level:3,equipment:[...DEFAULT_EQUIPMENT],noFloor:false,noOverhead:true,noTravel:true,avoidLast:false,variation:'pattern'};
 const random=seed=>()=>((seed=seed*16807%2147483647)-1)/2147483646;
@@ -22,7 +22,9 @@ test('all six blocks have added records with valid identities, filters and packa
   assert.ok(exercise.cue.length>40);assert.ok(exercise.equipment.every(key=>EQUIPMENT[key]));
   assert.ok(exercise.phases.every(phase=>PHASES[phase]));
   for(const key of exercise.visualKeys)assert.ok(VISUAL_CATALOG[key],`${exercise.name}: ${key}`);
-  if(exercise.visualKeys.length)assert.ok(exerciseVisuals(exercise).length);
+  const reference=exerciseVisualReference(exercise);
+  if(reference.kind==='none')assert.ok(reference.note);
+  else assert.ok(reference.visuals.length);
   if(exercise.phases.includes('strength'))assert.ok(strengthExerciseSuitable(exercise),exercise.name);
  }
 });

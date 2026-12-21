@@ -1,5 +1,5 @@
 import {strengthPrescription} from './strength-criteria.js?v=cuatro-basicos';
-import {exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=ciclos-exactos';
+import {exerciseVisualReference,exerciseVisuals,ATLAS_URL,ATLAS_COLUMNS,ATLAS_ROWS} from './exercise-visuals.js?v=imagenes-afinadas';
 import {formatTime,solveTiming} from './engine.js?v=variantes-todos';
 import {CHANNELS,proposeChannels,sequenceGroups} from './metabolic.js?v=cuatro-basicos';
 import {stimulationForBlock,formatRamp} from './stimulation.js?v=ciclos-exactos';
@@ -86,6 +86,7 @@ export function routineSheet(plan){
         pulse,
         exercises:block.slots.map(slot=>exercises.get(slot.exerciseId)?.name),
         visuals:block.slots.map(slot=>exerciseVisuals(exercises.get(slot.exerciseId))),
+        visualKinds:block.slots.map(slot=>exerciseVisualReference(exercises.get(slot.exerciseId)).kind),
         channels:channelTable(block,database,profile,emphasis,hypertrophy)
       };
     })
@@ -199,12 +200,13 @@ export async function renderRoutinePdf(sheet,{imageBytes}={}){
         const pictureWidth=images.length?65:0;
         const title=lines(`${i+j+1}. ${name}`,regular,9,cardWidth-pictureWidth-(images.length?5:0));
         const height=Math.max(images.length?38:0,title.length*10.4)+7;
-        return {images,pictureWidth,title,height};
+        return {images,pictureWidth,title,height,kind:block.visualKinds?.[i+j]};
       });
       rows.push({height:Math.max(...cards.map(card=>card.height)),paint:top=>{
         cards.forEach((card,j)=>{
           const x=columnX()+j*(cardWidth+cardGap);
           card.images.forEach((image,k)=>visual(image.index,x+k*card.pictureWidth/card.images.length,top-1,card.pictureWidth/card.images.length));
+          if(card.images.length)draw(({base:'Base',position:'Posición',steps:'Gestos'})[card.kind]||'Base',x,top-38,{fontSize:6.5,color:muted});
           const textX=x+card.pictureWidth+(card.images.length?5:0);
           card.title.forEach((text,n)=>draw(text,textX,top-n*10.4));
         });
@@ -264,7 +266,7 @@ export async function renderRoutinePdf(sheet,{imageBytes}={}){
   pages.forEach((current,index)=>{
     page=current;
     const note=sheet.imageNotice?'Imágenes no disponibles en esta descarga':
-      'Imágenes de referencia de gestos/componentes · Open Exercise Illustrations · CC0. Pulso: comprobar en el equipo.';
+      'Base: gesto de referencia. Gestos: componentes. Posición: postura. Aplica la variante de la ficha. Imágenes CC0 · Open Exercise Illustrations.';
     draw(note,margin,19,{fontSize:7,color:muted});
     draw(`${index+1} / ${pages.length}`,size[0]-margin-22,19,{fontSize:8,color:muted});
   });

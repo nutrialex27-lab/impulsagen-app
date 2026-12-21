@@ -9,7 +9,7 @@ import {PROGRAMMING_VERSION} from './metabolic.js';
 import {upgradeState} from './state.js';
 import {routineSheet,renderRoutinePdf} from './routine-pdf.js';
 import {registroRoutine} from './registro-export.js';
-import {exerciseVisuals,VISUAL_CATALOG} from './exercise-visuals.js';
+import {exerciseVisualReference,VISUAL_CATALOG} from './exercise-visuals.js';
 import {PDFDocument} from './pdf-lib.esm.min.js';
 import {rotationFamily} from './exercise-rotation.js';
 
@@ -118,5 +118,9 @@ test('the PDF and Registro packet retain the same current exercises, order and s
 });
 test('all advanced visual references resolve to the packaged atlas',()=>{
  const cross=SEED.filter(e=>e.trainingStyle==='crosstraining');assert.ok(cross.length>=59);
- for(const e of cross){assert.ok(exerciseVisuals(e).length);for(const key of e.visualKeys)assert.ok(VISUAL_CATALOG[key],`${e.name} ${key}`);}
+ for(const e of cross){
+  const reference=exerciseVisualReference(e);
+  if(reference.kind==='none')assert.ok(reference.note);
+  else for(const visual of reference.visuals)assert.ok(VISUAL_CATALOG[visual.key],`${e.name} ${visual.key}`);
+ }
 });
